@@ -1,0 +1,200 @@
+{
+  "generated_at": "2026-12-10 22:09:43",
+  "dataset": {
+    "test": 9352,
+    "test_by_label": {
+      "0": 162,
+      "3": 517,
+      "4": 2573,
+      "2": 3315,
+      "1": 2785
+    },
+    "benign_holdout": 12000,
+    "parquet_test_normal": 140975,
+    "parquet_test_anomalous": 43755,
+    "train": 292177,
+    "train_with_body": 16541
+  },
+  "models": {
+    "live(现役)": {
+      "onnx": "artifacts\\xgboost_v20261015_001.onnx",
+      "onnx_mb": 10.14,
+      "test": {
+        "n": 9352,
+        "accuracy": 0.9912,
+        "per_class": {
+          "normal": {
+            "n": 162,
+            "precision": 0.8182,
+            "recall": 0.9444,
+            "f1": 0.8768
+          },
+          "sqli": {
+            "n": 2785,
+            "precision": 0.9989,
+            "recall": 0.995,
+            "f1": 0.9969
+          },
+          "xss": {
+            "n": 3315,
+            "precision": 0.9982,
+            "recall": 0.9979,
+            "f1": 0.998
+          },
+          "cmdi": {
+            "n": 517,
+            "precision": 0.9435,
+            "recall": 0.9691,
+            "f1": 0.9561
+          },
+          "traversal": {
+            "n": 2573,
+            "precision": 0.9965,
+            "recall": 0.986,
+            "f1": 0.9912
+          }
+        }
+      },
+      "binary": {
+        "0.001": {
+          "threshold": 0.391987,
+          "fpr_parquet_test_normal": 0.00095,
+          "recall_parquet_anomalous": 0.1513,
+          "detect_test_attack": 0.9965,
+          "fpr_holdout": 0.001
+        },
+        "0.01": {
+          "threshold": 0.000893,
+          "fpr_parquet_test_normal": 0.01065,
+          "recall_parquet_anomalous": 0.4743,
+          "detect_test_attack": 0.9995,
+          "fpr_holdout": 0.01
+        },
+        "0.03": {
+          "threshold": 8.2e-05,
+          "fpr_parquet_test_normal": 0.03346,
+          "recall_parquet_anomalous": 0.5766,
+          "detect_test_attack": 0.9998,
+          "fpr_holdout": 0.03
+        }
+      },
+      "by_source": {
+        "modsec": {
+          "n": 891,
+          "accuracy": 0.9383,
+          "detect_at_1pct": 0.9944
+        },
+        "payload": {
+          "n": 5428,
+          "accuracy": 0.9982,
+          "detect_at_1pct": 1.0
+        },
+        "xlsx": {
+          "n": 3033,
+          "accuracy": 0.9944,
+          "detect_at_1pct": 1.0
+        }
+      },
+      "score_stats": {
+        "parquet_test_normal": {
+          "mean": 0.00099,
+          "p99": 0.00105
+        },
+        "parquet_test_anomalous": {
+          "mean": 0.14509,
+          "p50": 0.00043
+        }
+      }
+    },
+    "new(waf2026)": {
+      "onnx": "artifacts\\staging\\waf2026_v3b\\model.onnx",
+      "onnx_mb": 6.22,
+      "test": {
+        "n": 9352,
+        "accuracy": 0.9909,
+        "per_class": {
+          "normal": {
+            "n": 162,
+            "precision": 0.8207,
+            "recall": 0.9321,
+            "f1": 0.8728
+          },
+          "sqli": {
+            "n": 2785,
+            "precision": 0.9982,
+            "recall": 0.9946,
+            "f1": 0.9964
+          },
+          "xss": {
+            "n": 3315,
+            "precision": 0.9973,
+            "recall": 0.9976,
+            "f1": 0.9974
+          },
+          "cmdi": {
+            "n": 517,
+            "precision": 0.9452,
+            "recall": 0.9671,
+            "f1": 0.956
+          },
+          "traversal": {
+            "n": 2573,
+            "precision": 0.9965,
+            "recall": 0.9868,
+            "f1": 0.9916
+          }
+        }
+      },
+      "binary": {
+        "0.001": {
+          "threshold": 0.420715,
+          "fpr_parquet_test_normal": 0.00092,
+          "recall_parquet_anomalous": 0.1242,
+          "detect_test_attack": 0.9973,
+          "fpr_holdout": 0.001
+        },
+        "0.01": {
+          "threshold": 0.001476,
+          "fpr_parquet_test_normal": 0.01037,
+          "recall_parquet_anomalous": 0.4769,
+          "detect_test_attack": 0.9997,
+          "fpr_holdout": 0.01
+        },
+        "0.03": {
+          "threshold": 0.000125,
+          "fpr_parquet_test_normal": 0.03337,
+          "recall_parquet_anomalous": 0.5996,
+          "detect_test_attack": 0.9999,
+          "fpr_holdout": 0.03
+        }
+      },
+      "by_source": {
+        "modsec": {
+          "n": 891,
+          "accuracy": 0.9371,
+          "detect_at_1pct": 0.9966
+        },
+        "payload": {
+          "n": 5428,
+          "accuracy": 0.9982,
+          "detect_at_1pct": 1.0
+        },
+        "xlsx": {
+          "n": 3033,
+          "accuracy": 0.9937,
+          "detect_at_1pct": 1.0
+        }
+      },
+      "score_stats": {
+        "parquet_test_normal": {
+          "mean": 0.00102,
+          "p99": 0.00163
+        },
+        "parquet_test_anomalous": {
+          "mean": 0.12758,
+          "p50": 0.00097
+        }
+      }
+    }
+  }
+}

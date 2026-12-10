@@ -8,7 +8,7 @@
 
 用法：
     py -3.10 train_realdata.py --ab            # v1 vs v2 对比（不导出模型）
-    py -3.10 train_realdata.py --features v2 --export   # 训练并导出 ONNX + 树件
+    py -3.10 train_realdata.py --features v3 --export   # 训练并导出 ONNX + 树件
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def make_extractor(version: str):
         from features_v1 import FeatureExtractor as FX1
         return FX1()
     from features import FeatureExtractor
-    return FeatureExtractor()
+    return FeatureExtractor(version=version)
 
 
 def to_X(fx, samples):
@@ -804,7 +804,7 @@ def run(version: str, tr, te, lex, rounds: int, depth: int, lr: float,
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--features", choices=["v1", "v2"], default="v2")
+    ap.add_argument("--features", choices=["v1", "v2", "v3"], default="v3")
     ap.add_argument("--ab", action="store_true", help="同时跑 v1 与 v2 并对比")
     ap.add_argument("--rounds", type=int, default=400)
     ap.add_argument("--depth", type=int, default=8)

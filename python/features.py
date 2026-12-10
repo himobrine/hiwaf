@@ -15,8 +15,13 @@ v2 相对 v1 的修复，对应 `REALDATA_EVALUATION.md` §4 定位出的根因�
 设计约束：必须能被 `rust/src/features.rs` 逐位复现，因此只用整数计数 +
 初等浮点运算（`log1p`/`log2`），不引入第三方库。
 
-特征布局（80 维）：
+特征布局（v2：80 维）：
   A 请求形态 11  B 组成/熵 11  C 关键词 16  D 攻击模式 4  E 结构/语法 8  F 特殊字符占比 30
+  v3 追加（report 修复，仅追加不改位）：
+  G 参数值域结构 8 —— val_quote_odd_flag / sql_alt_or_flag / str_literal_cmp_r /
+  sql_like_regexp_r / sql_kw_in_set_r / bool_arith_flag / val_compare_r / paren_in_val_r
+  H 头部注入面 8 —— hdr_sqli_marker_flag / hdr_quote_odd_flag / hdr_alt_or_flag /
+  hdr_literal_cmp_r / hdr_like_regexp_r / hdr_strong_word_r / hdr_special_r / hdr_log_len
 """
 from __future__ import annotations
 
@@ -153,19 +158,55 @@ def _param_values(query: str, body: str) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-class FeatureExtractor:
-    """抽取 80 维结构化特征。"""
+# 参数值域内 SQLi 绕过原语相关的关键词（v3 G 组；整 token 匹配，值内统计）
+SQL_ALT_VALUE_WORDS = ["in", "between", "not", "exists"]
+# v3 追加的 G 组特征名（顺序即 Rust push! 顺序，must be bit-exact）
+G_V3_NAMES = [
+    "val_quote_odd_flag", "sql_alt_or_flag", "str_literal_cmp_r",
+    "sql_like_regexp_r", "sql_kw_in_set_r", "bool_arith_flag",
+    "val_compare_r", "paren_in_val_r",
+]
+# v3 追加的 H 组特征名（头部注入面，Phase B）
+H_V3_NAMES = [
+    "hdr_sqli_marker_flag", "hdr_quote_odd_flag", "hdr_alt_or_flag",
+    "hdr_literal_cmp_r", "hdr_like_regexp_r", "hdr_strong_word_r",
+    "hdr_special_r", "hdr_log_len",
+]
 
-    def __init__(self, include_ngram: bool = False, ngram_dim: int = 128):
+# 形如 `'a'=` 的「引号字面量 + 比较符」（捕捉 `'a'='a` / `'x'<` 式字符串比较）
+LITERAL_CMP_RE = re.compile(r"['\"][A-Za-z0-9_]{1,64}['\"]\s*[<>!=]{1,2}")
+# SQL 形态的 like / rlike / regexp：必须后跟引号或左括号，避免命中英文 like
+LIKE_RE = re.compile(r"(?i)\b(?:like|rlike|regexp)\b\s*['\"(]")
+# 布尔算术拼接：`) * (`
+BOOL_ARITH_RE = re.compile(r"\)\s*[*+\-/]\s*\(")
+# 值内比较运算符集合（val_compare_r）
+VALUE_CMP_CHARS = "=<>!"
+
+# 头部注入面（Cookie/Referer/XFF 等）的判定原语 —— Phase B
+# ⚠️ UA 不参与模型特征（report3：判定必须对 UA 恒不变）；UA 携带的攻击由
+# 确定性规则（scope=ua）兜底，不再作为 AI 输入。
+H_HEADER_KEYS = ("cookie", "referer", "headers")   # 训练/请求行中可选字段
+HDR_OR_EQ_RE = re.compile(r"\bor\b\s*['\"]?\w+['\"]?\s*=", re.IGNORECASE)
+HDR_SPECIAL = "'\";()=<>!%"
+
+
+class FeatureExtractor:
+    """抽取结构化特征（v2：80 维；v3：96 维 = v2 + 参数值域 G 组 + 头部注入面 H 组）。"""
+
+    def __init__(self, version: str = "v3", include_ngram: bool = False,
+                 ngram_dim: int = 128):
+        if version not in ("v2", "v3"):
+            raise ValueError(f"未知特征版本 {version!r}（支持 v2 / v3）")
+        self.version = version
         self.include_ngram = include_ngram
         self.ngram_dim = ngram_dim
-        self._base = self._base_names()
+        self._base = self._base_names(version)
         self.names: List[str] = list(self._base)
         if include_ngram:
             self.names += [f"ng_{i}" for i in range(ngram_dim)]
 
     @staticmethod
-    def _base_names() -> List[str]:
+    def _base_names(version: str = "v3") -> List[str]:
         base = [
             # A 请求形态（11）
             "method_id", "path_depth", "ext_len", "num_params",
@@ -187,6 +228,9 @@ class FeatureExtractor:
             "hex_escape", "val_len_avg", "val_len_max", "val_special_r",
         ]
         base += [f"{name}_r" for _, name in SPECIAL_CHARS]
+        if version == "v3":
+            base += G_V3_NAMES
+            base += H_V3_NAMES
         return base
 
     # ------------------------------------------------------------------
@@ -298,6 +342,58 @@ class FeatureExtractor:
         # F 特殊字符占比
         for ch, name in SPECIAL_CHARS:
             f[f"{name}_r"] = raw_all.count(ch) / total
+
+        # G 参数值域结构（v3；对 `||`/字符串比较/LIKE/REGEXP/布尔算术式绕过的专用信号）
+        if self.version == "v3":
+            val_quote_odd = any(v.count("'") % 2 == 1 for v in vals)
+            val_alt_or = any(("||" in v) or ("&&" in v) for v in vals)
+            lit_cmp = sum(len(LITERAL_CMP_RE.findall(v)) for v in vals)
+            like_re  = sum(len(LIKE_RE.findall(v)) for v in vals)
+            kw_in_set = sum(
+                sum(1 for w in _TOKEN_RE.findall(v.lower()) if w in SQL_ALT_VALUE_WORDS)
+                for v in vals)
+            bool_arith = bool(BOOL_ARITH_RE.search(raw_all))
+            val_cmp = sum(v.count(c) for v in vals for c in VALUE_CMP_CHARS)
+            val_paren = sum(v.count("(") + v.count(")") for v in vals)
+            den = val_total if val_total else 0.0
+            f["val_quote_odd_flag"] = float(val_quote_odd)
+            f["sql_alt_or_flag"] = float(val_alt_or)
+            f["str_literal_cmp_r"] = (lit_cmp / den) if den else 0.0
+            f["sql_like_regexp_r"] = (like_re / den) if den else 0.0
+            f["sql_kw_in_set_r"] = (kw_in_set / den) if den else 0.0
+            f["bool_arith_flag"] = float(bool_arith)
+            f["val_compare_r"] = (val_cmp / den) if den else 0.0
+            f["paren_in_val_r"] = (val_paren / den) if den else 0.0
+
+            # H 组：头部注入面（Cookie/Referer/注入面头）—— Phase B；UA 刻意排除，
+            # 保证模型判定对 User-Agent 恒不变（report3 修复）。
+            hdr = " ".join(str(req.get(k) or "") for k in H_HEADER_KEYS)
+            hdr_low = hdr.lower()
+            hdr_toks = Counter(_TOKEN_RE.findall(hdr_low))
+            hdr_strong, _w = _cat_hits(hdr_low, hdr_toks, SQL_STRONG_WORDS, [],
+                                       SQL_STRONG_SYMS, [])
+            hdr_quote_odd = hdr.count("'") % 2 == 1
+            hdr_alt_or = ("||" in hdr) or ("&&" in hdr)
+            hdr_literal = len(LITERAL_CMP_RE.findall(hdr))
+            hdr_like = len(LIKE_RE.findall(hdr))
+            hdr_marker = bool(
+                hdr_alt_or
+                or HDR_OR_EQ_RE.search(hdr_low)
+                or LITERAL_CMP_RE.search(hdr)
+                or LIKE_RE.search(hdr)
+                or ("--" in hdr_low) or ("/*" in hdr_low)
+                or hdr_strong > 0)
+            hdr_special = sum(1 for c in hdr if c in HDR_SPECIAL)
+            hdr_len = len(hdr)
+            hdn = hdr_len if hdr_len else 0.0
+            f["hdr_sqli_marker_flag"] = float(hdr_marker)
+            f["hdr_quote_odd_flag"] = float(hdr_quote_odd)
+            f["hdr_alt_or_flag"] = float(hdr_alt_or)
+            f["hdr_literal_cmp_r"] = (hdr_literal / hdn) if hdn else 0.0
+            f["hdr_like_regexp_r"] = (hdr_like / hdn) if hdn else 0.0
+            f["hdr_strong_word_r"] = (hdr_strong / hdn) if hdn else 0.0
+            f["hdr_special_r"] = (hdr_special / hdn) if hdn else 0.0
+            f["hdr_log_len"] = math.log1p(hdr_len)
 
         vec = [f.get(n, 0.0) for n in self._base]
         if self.include_ngram:

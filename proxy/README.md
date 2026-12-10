@@ -97,7 +97,7 @@ call build.bat run --release -- ^
 | `--file-size-mb` | 256 | 单文件轮转大小 |
 | `--channel` | 8192 | 写队列容量；满了**丢记录并计数**，绝不阻塞转发 |
 | `--no-body` | — | 隐私模式：只留元数据 |
-| `--artifacts` | `../python/artifacts` | 模型产物目录（`decision_policy.json` + 两个 ONNX + `xgb_trees.json` + `feature_names_v2.json`） |
+| `--artifacts` | `../python/artifacts` | 模型产物目录（`decision_policy.json` + 两个 ONNX + `xgb_trees.json` + `feature_names_v3.json`） |
 | `--stats-out` | 关 | 运行指标 JSON（控制台轮询；含 written/dropped/actions/stale 判定依据） |
 | `--stats-interval` | 60 | 指标刷新周期（秒）；启动时立即写一次 |
 
@@ -244,7 +244,7 @@ nginx/Caddy 终止 TLS 后转 HTTP 给采集器，否则只能看到 CONNECT 元
 * `attack_label` 是 argmax（**只作攻击类型归类**，不参与判定）；名称映射在
   `decision_policy.json.supervised.labels`，由控制面解释。
 * `shap_topk` 是 TreeSHAP Top-8（对预测类），**诊断/可解释性用，不参与判定**。
-  需要 `xgb_trees.json` + `feature_names_v2.json`；缺任一个就为空（不报错、不影响判定）。
+  需要 `xgb_trees.json` + `feature_names_v3.json`；缺任一个就为空（不报错、不影响判定）。
   默认 `--shap-mode flagged`：**只在 `action != allow` 时算，且只遍历 argmax 那一类的树**
   （g2 实测单类 ≈0.27ms；全类 ≈0.72ms 占判定 93%）。allow 记录**没有** `shap_topk` 字段。
   `--shap-mode all` 恢复"每条都算"（门禁/回归对照用），`off` 完全不算。

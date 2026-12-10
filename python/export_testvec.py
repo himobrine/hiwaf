@@ -142,6 +142,26 @@ def main():
     requests = synth_r + real_r
     y_true = synth_y + real_y
 
+    # ---- Phase B：头部注入面样例（Cookie / UA / Referer / XFF）进跨语言门禁 ----
+    hdr_rows = [
+        ({"method": "GET", "path": "/app/login", "query": "", "body": "",
+          "cookie": "uname=1' or 1=1-- -"}, 1),
+        ({"method": "GET", "path": "/web/ua", "query": "", "body": "",
+          "ua": "1' or 1=1-- -"}, 1),
+        ({"method": "GET", "path": "/news/ref", "query": "", "body": "",
+          "referer": "http://x/next?id=1'||(id=2)||'"}, 1),
+        ({"method": "GET", "path": "/edge/xff", "query": "", "body": "",
+          "headers": "x-forwarded-for: 0'||'a'='a"}, 1),
+        ({"method": "GET", "path": "/page/n", "query": "?a=1", "body": "",
+          "ua": "Mozilla/5.0 Chrome/120", "referer": "https://example.com/",
+          "cookie": "sid=abc"}, 0),
+    ]
+    for r, lab in hdr_rows:
+        requests.append({k: r.get(k, "") for k in
+                         ("method", "path", "query", "body", "cookie", "ua",
+                          "referer", "headers")})
+        y_true.append(lab)
+
     fx = FeatureExtractor()
     X = np.asarray(fx.transform_batch(requests), dtype=np.float32)
     print(f"[testvec] {len(requests)} requests ({N_SYNTH} synthetic + {len(real_r)} {args.corpus})"
@@ -220,7 +240,7 @@ def main():
 
     out = {
         "feature_names": fx.names,
-        "feature_version": "v2",
+        "feature_version": getattr(fx, "version", "v3"),
         "labels": {"0": "normal", "1": "sqli", "2": "xss", "3": "cmdi", "4": "traversal"},
         "requests": requests,
         "labels_true": y_true,

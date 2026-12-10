@@ -437,7 +437,7 @@ def register_from_staging(task_id: Optional[int], kind: str, actor: str,
         _copy_if(staging / "xgb_trees.json", snap / "xgb_trees.json")
     else:
         trainable = _copy_if(staging / "iforest_model.joblib", snap / "iforest_model.joblib")
-    _copy_if(staging / "feature_names_v2.json", snap / "feature_names_v2.json")
+    _copy_if(staging / "feature_names_v3.json", snap / "feature_names_v3.json")
     # 上传训练产物：切换时 thresholds.py 要按目标模型自己的池/指纹做校准与污染检查。
     for name in ("calibration_pool.jsonl", "training_keys.txt", "upload_stats.json"):
         _copy_if(staging / name, snap / name)

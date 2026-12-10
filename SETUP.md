@@ -174,10 +174,10 @@ psutil 7.2.2 / redis 8.1.0 / python-multipart 0.0.32 / scapy 2.7.0。
 
 ```bat
 cd python
-py -3.10 train_realdata.py --features v2 --hard-neg lexical --export
+py -3.10 train_realdata.py --features v3 --hard-neg lexical --export
 ```
 
-- `--features v2`：80 维特征契约（v1 78 维冻结在 `features_v1.py`，只做 A/B）。
+- `--features v3`：**96 维特征契约**（v2 80 维、v1 78 维冻结在 `features_v1.py`，只做 A/B）。
 - `--hard-neg lexical`：烘入困难良性负样本（lexical 正常前一半 500 条）。
 - `--export`：导出 `xgboost_v*.onnx` + `xgb_model.json` + `xgb_trees.json`。
 - 规模：**400 轮 × 5 类 = 2000 棵树 / 18,464 节点 / 深度 8**（g1）。
@@ -188,7 +188,7 @@ py -3.10 train_realdata.py --features v2 --hard-neg lexical --export
 
 ```bat
 :: 父代训练件在 artifacts\models\supervised\gen-XXXX-<sha>\xgb_model.json
-py -3.10 train_realdata.py --features v2 --hard-neg lexical --export ^
+py -3.10 train_realdata.py --features v3 --hard-neg lexical --export ^
     --parent-model artifacts\models\supervised\gen-0001-<sha>\xgb_model.json
 ```
 
@@ -198,10 +198,10 @@ py -3.10 train_realdata.py --features v2 --hard-neg lexical --export ^
 诊断/对照（不覆盖正式产物）：
 
 ```bat
-py -3.10 train_realdata.py --features v2                              :: 不导出
-py -3.10 train_realdata.py --features v2 --hard-neg csic              :: 对照：CSIC 正常流量
-py -3.10 train_realdata.py --features v2 --hard-neg lexical --lexical-split grouped
-py -3.10 train_realdata.py --features v2 --hard-neg lexical --seed 22
+py -3.10 train_realdata.py --features v3                              :: 不导出
+py -3.10 train_realdata.py --features v3 --hard-neg csic              :: 对照：CSIC 正常流量
+py -3.10 train_realdata.py --features v3 --hard-neg lexical --lexical-split grouped
+py -3.10 train_realdata.py --features v3 --hard-neg lexical --seed 22
 py -3.10 train_realdata.py --ab                                       :: v1/v2 A/B
 ```
 
@@ -904,7 +904,7 @@ py -3.10 smoke_test.py
 - [ ] `py -3.10 realdata.py` 数据核对通过
 - [ ] `py -3.10 traindata_catalog.py --self-test` **29/29 PASS**（数据目录没漂）
 - [ ] `py -3.10 -m unittest discover -p "test_*.py"` **279 项全 PASS**
-- [ ] `train_realdata.py --features v2 --hard-neg lexical --export` 产出 ONNX + 学习曲线
+- [ ] `train_realdata.py --features v3 --hard-neg lexical --export` 产出 ONNX + 学习曲线
 - [ ] `iforest_lean_onnx.py --data csic --export` 产出精简 IForest
 - [ ] `thresholds.py --pool csic` 产出 `decision_policy.json`（含 `zero_day_enabled`）
 - [ ] `export_testvec.py` / `export_shap_ref.py` 刷新

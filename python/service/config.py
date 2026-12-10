@@ -69,7 +69,7 @@ SUPPRESS_MAX_TTL_HOURS = 2160
 SUPPRESS_SUGGEST_DAYS = max(1, min(90, int(os.environ.get("WAF_SUPPRESS_SUGGEST_DAYS", "30"))))
 SUPPRESS_SUGGEST_MIN = max(1, int(os.environ.get("WAF_SUPPRESS_SUGGEST_MIN", "3")))
 SUPPRESS_COOLDOWN_HOURS = max(0, int(os.environ.get("WAF_SUPPRESS_COOLDOWN_HOURS", "24")))
-FEATURE_NAMES = ARTIFACTS / "feature_names_v2.json"
+FEATURE_NAMES = ARTIFACTS / "feature_names_v3.json"
 RULE_CANDIDATES = ARTIFACTS / "rule_candidates.json"
 CURVES = ARTIFACTS / "curves"
 

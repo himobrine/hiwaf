@@ -79,7 +79,23 @@
     "pipe_r",
     "at_r",
     "tilde_r",
-    "caret_r"
+    "caret_r",
+    "val_quote_odd_flag",
+    "sql_alt_or_flag",
+    "str_literal_cmp_r",
+    "sql_like_regexp_r",
+    "sql_kw_in_set_r",
+    "bool_arith_flag",
+    "val_compare_r",
+    "paren_in_val_r",
+    "hdr_sqli_marker_flag",
+    "hdr_quote_odd_flag",
+    "hdr_alt_or_flag",
+    "hdr_literal_cmp_r",
+    "hdr_like_regexp_r",
+    "hdr_strong_word_r",
+    "hdr_special_r",
+    "hdr_log_len"
   ],
   "labels": {
     "0": "normal",
@@ -88,9 +104,9 @@
     "3": "cmdi",
     "4": "traversal"
   },
-  "features_version": "v2",
-  "base_trees": 800,
-  "total_trees": 1200,
+  "features_version": "v3",
+  "base_trees": 1200,
+  "total_trees": 1600,
   "parent_model": "xgb_model.json",
   "inherit_mode": "warm_start",
   "training_recipe": {
@@ -99,8 +115,8 @@
     "lr": 0.1,
     "early_stopping_rounds": 0,
     "best_iteration": -1,
-    "base_trees": 800,
-    "total_trees": 1200,
+    "base_trees": 1200,
+    "total_trees": 1600,
     "inherit_mode": "warm_start",
     "class_weight": "balanced (inverse frequency)",
     "hard_neg": "waf2026",
@@ -119,7 +135,7 @@
     "es_metric": null,
     "valid_frac": 0.0,
     "n_valid": 16590,
-    "n_train": 292177,
+    "n_train": 292651,
     "dataset": "traindata 2026-11：combined_final_dataset_augmented.xlsx（事务级） + WAF Data v2 正常 + OWASP ModSecurity 在野攻击 + WAF-Payload-Collection + FUR-API 良性 + SQLiV5 + WAF-A-MoLE + wafrift + waffled",
     "upload_mode": null,
     "upload_datasets": null,
@@ -136,9 +152,9 @@
     "calibration_pool": "parquet WAF Data v2 正常流量留出桶（12,000 条，与训练桶按请求 sha1 互斥）",
     "n_pool": 12000,
     "thresholds": {
-      "0.001": 0.39198508858680725,
-      "0.01": 0.0008934972574934363,
-      "0.03": 8.214241825044155e-05
+      "0.001": 0.34619128704071045,
+      "0.01": 0.0005025045247748494,
+      "0.03": 5.7823723182082176e-05
     },
     "actual_fpr": {
       "0.001": 0.001,
@@ -152,51 +168,51 @@
   "metrics": {
     "test": {
       "n": 9352,
-      "accuracy": 0.9912318220701454,
-      "auc_binary": 0.9988567820631657,
+      "accuracy": 0.9909110350727117,
+      "auc_binary": 0.9989105173363426,
       "per_class": {
         "normal": {
           "n": 162,
-          "precision": 0.8181818181818182,
+          "precision": 0.8138297872340425,
           "recall": 0.9444444444444444,
-          "f1": 0.8767908309455588
+          "f1": 0.8742857142857142
         },
         "sqli": {
           "n": 2785,
-          "precision": 0.9989185291997116,
-          "recall": 0.9949730700179533,
-          "f1": 0.9969418960244648
+          "precision": 0.9985580389329488,
+          "recall": 0.9946140035906643,
+          "f1": 0.9965821190861667
         },
         "xss": {
           "n": 3315,
-          "precision": 0.9981894990947495,
+          "precision": 0.9969861362266426,
           "recall": 0.9978883861236802,
-          "f1": 0.9980389198974204
+          "f1": 0.9974370571385497
         },
         "cmdi": {
           "n": 517,
-          "precision": 0.943502824858757,
-          "recall": 0.9690522243713733,
-          "f1": 0.9561068702290075
+          "precision": 0.946969696969697,
+          "recall": 0.9671179883945842,
+          "f1": 0.9569377990430623
         },
         "traversal": {
           "n": 2573,
-          "precision": 0.9964650432050275,
-          "recall": 0.9860085503303537,
-          "f1": 0.9912092205508889
+          "precision": 0.9968553459119497,
+          "recall": 0.9856198989506413,
+          "f1": 0.9912057846394372
         }
       },
       "budgets": {
         "0.001": {
-          "detect": 0.9772578890097933,
+          "detect": 0.9732317736670294,
           "fpr": 0.006172839506172839
         },
         "0.01": {
-          "detect": 0.9800870511425462,
+          "detect": 0.9857453754080522,
           "fpr": 0.012345679012345678
         },
         "0.03": {
-          "detect": 0.9952121871599565,
+          "detect": 0.9948857453754081,
           "fpr": 0.030864197530864196
         },
         "0.05": {
@@ -207,32 +223,32 @@
     },
     "lexical": {
       "n": 16590,
-      "accuracy": 0.9916817359855334,
-      "auc_binary": 0.9998900782423071,
+      "accuracy": 0.9915009041591321,
+      "auc_binary": 0.9998935241041494,
       "per_class": {
         "normal": {
           "n": 2973,
-          "precision": 0.9891525423728813,
-          "recall": 0.9815001681802893,
-          "f1": 0.9853114975519162
+          "precision": 0.989159891598916,
+          "recall": 0.9821728893373697,
+          "f1": 0.9856540084388186
         },
         "sqli": {
           "n": 7117,
-          "precision": 0.9985911524373062,
-          "recall": 0.9959252494028382,
-          "f1": 0.9972564192754133
+          "precision": 0.9976079921204446,
+          "recall": 0.9962062666854011,
+          "f1": 0.9969066366704162
         },
         "xss": {
           "n": 3398,
-          "precision": 0.9961787184009406,
-          "recall": 0.9973513831665686,
-          "f1": 0.9967647058823529
+          "precision": 0.9961798413164854,
+          "recall": 0.9976456739258387,
+          "f1": 0.9969122187913542
         },
         "cmdi": {
           "n": 567,
-          "precision": 0.8808373590982287,
-          "recall": 0.9647266313932981,
-          "f1": 0.9208754208754208
+          "precision": 0.8850574712643678,
+          "recall": 0.9506172839506173,
+          "f1": 0.9166666666666666
         },
         "traversal": {
           "n": 2535,
@@ -243,11 +259,11 @@
       },
       "budgets": {
         "0.001": {
-          "detect": 0.9936843651318206,
+          "detect": 0.9894984210912829,
           "fpr": 0.0010090817356205853
         },
         "0.01": {
-          "detect": 0.9956671807299698,
+          "detect": 0.9965484321069251,
           "fpr": 0.010090817356205853
         },
         "0.03": {
@@ -260,9 +276,9 @@
         }
       }
     },
-    "n_trees": 6000,
-    "n_nodes": 325926,
-    "train_seconds": 53.89
+    "n_trees": 8000,
+    "n_nodes": 326388,
+    "train_seconds": 59.21
   },
   "model": "model.onnx"
 }

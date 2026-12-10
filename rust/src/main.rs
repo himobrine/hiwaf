@@ -221,7 +221,40 @@ fn main() -> Result<()> {
     if argv.len() > 1 && argv[1] == "rules" {
         return waf_ai_proto::rules_cli::run(&argv[2..]);
     }
-    let tv_path = argv.get(1).cloned().unwrap_or_else(|| TESTVEC.to_string());
+    // staging 预览 / 切换门禁：可用 CLI 覆盖模型与策略路径，不动 `../python/artifacts` 现役产物。
+    let mut tv_path = TESTVEC.to_string();
+    let mut xgb_onnx = XGB_ONNX.to_string();
+    let mut if_onnx = IF_ONNX.to_string();
+    let mut policy_path = DECISION_POLICY.to_string();
+    let mut if_meta = IF_META.to_string();
+    let mut xgb_trees = XGB_TREES.to_string();
+    let mut shap_ref = SHAP_REF.to_string();
+    let mut i = 1usize;
+    while i < argv.len() {
+        let a = argv[i].as_str();
+        match a {
+            "--xgb-onnx" | "--iforest-onnx" | "--policy" | "--iforest-meta"
+            | "--xgb-trees" | "--shap-ref" => {
+                let path = argv.get(i + 1).cloned().unwrap_or_default();
+                match a {
+                    "--xgb-onnx" => xgb_onnx = path,
+                    "--iforest-onnx" => if_onnx = path,
+                    "--iforest-meta" => if_meta = path,
+                    "--xgb-trees" => xgb_trees = path,
+                    "--shap-ref" => shap_ref = path,
+                    _ => policy_path = path,
+                }
+                i += 2;
+            }
+            s if s.starts_with("--") => {
+                anyhow::bail!("未知参数 {s}（支持 --xgb-onnx/--iforest-onnx/--iforest-meta/--xgb-trees/--shap-ref/--policy PATH）")
+            }
+            _ => {
+                tv_path = a.to_string();
+                i += 1;
+            }
+        }
+    }
     let raw = std::fs::read_to_string(&tv_path).with_context(|| format!("read {tv_path}"))?;
     let tv: TestVec = serde_json::from_str(&raw).context("parse testvec.json")?;
 
@@ -230,8 +263,8 @@ fn main() -> Result<()> {
     println!("[proto] testvec: {n} samples x {d} features");
 
     let env = ap(ort::init().with_name("waf-ai-proto").build())?;
-    let mut xgb = load_session(&env, XGB_ONNX)?;
-    let mut ifo = load_session(&env, IF_ONNX)?;
+    let mut xgb = load_session(&env, &xgb_onnx)?;
+    let mut ifo = load_session(&env, &if_onnx)?;
     println!("[proto] models loaded (xgb + lean iforest)");
 
     // ---- 1) Rust 特征重算 vs Python ----
@@ -315,7 +348,7 @@ fn main() -> Result<()> {
 
     // ---- 3b) 判定策略（S7）：双通道 + 融合 ----
     {
-        let cfg = decision::DecisionConfig::from_policy(DECISION_POLICY)?;
+        let cfg = decision::DecisionConfig::from_policy(&policy_path)?;
         println!(
             "[decide] 策略: 融合={}  监督 score=1-P(normal) (normal_class={})  零日 score=-avg_path_len",
             cfg.fusion_policy, cfg.normal_class
@@ -339,13 +372,13 @@ fn main() -> Result<()> {
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_default()
         };
-        assert_eq!(cfg.supervised.artifact, base(XGB_ONNX),
+        assert_eq!(cfg.supervised.artifact, base(&xgb_onnx),
                    "decision_policy 的监督通道产物与实际加载不符");
-        assert_eq!(cfg.zero_day.artifact, base(IF_ONNX),
+        assert_eq!(cfg.zero_day.artifact, base(&if_onnx),
                    "decision_policy 的零日通道产物与实际加载不符");
 
         // 零日阈值三方一致性：iforest_meta.json（训练记录）vs decision_policy.json（判定依据）
-        match std::fs::read_to_string(IF_META) {
+        match std::fs::read_to_string(&if_meta) {
             Ok(s) => match serde_json::from_str::<IfMeta>(&s) {
                 Ok(m) => match m.zero_day_threshold.thresholds.get(&cfg.zero_day.target_fpr) {
                     Some(t) => {
@@ -638,15 +671,16 @@ fn main() -> Result<()> {
     }
 
     // ---- 4) TreeSHAP 可解释性（Rust 实现，对齐 xgboost pred_contribs）----
-    let forest = shap::Forest::load(XGB_TREES)?;
-    println!(
-        "[shap] forest: {} trees / {} classes, base_scores={:?}",
-        forest.n_trees(),
-        forest.num_class,
-        forest.base_scores
-    );
-    let sr_raw = std::fs::read_to_string(SHAP_REF).with_context(|| format!("read {SHAP_REF}"))?;
-    let sr: ShapRef = serde_json::from_str(&sr_raw).context("parse shap_ref.json")?;
+    let forest = shap::Forest::load(&xgb_trees)?;
+        println!(
+            "[shap] forest: {} trees / {} classes, base_scores={:?}",
+            forest.n_trees(),
+            forest.num_class,
+            forest.base_scores
+        );
+        let sr_raw =
+            std::fs::read_to_string(&shap_ref).with_context(|| format!("read {shap_ref}"))?;
+        let sr: ShapRef = serde_json::from_str(&sr_raw).context("parse shap_ref.json")?;
 
     let mut shap_diff = 0.0f32;
     let mut margin_diff = 0.0f32;

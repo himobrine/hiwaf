@@ -1,7 +1,8 @@
-//! 特征提取的 Rust 移植，对齐 `python/features.py` **v2** 的 80 维结构化通道。
+//! 特征提取的 Rust 移植，对齐 `python/features.py` **v3** 的结构化通道。
 //!
 //! 特征顺序（必须与 Python `FeatureExtractor._base_names()` 完全一致）：
-//!   A 请求形态 11  B 组成/熵 11  C 关键词 16  D 攻击模式 4  E 结构/语法 8  F 特殊字符占比 30
+//!   A 请求形态 11  B 组成/熵 11  C 关键词 16  D 攻击模式 4  E 结构/语法 8
+//!   F 特殊字符占比 30  G 参数值域结构 8  H 头部注入面 8（v3；不含 UA，保证判定对 UA 不变）
 //!
 //! 只用整数计数与初等浮点运算（`ln_1p` / `log2`），保证跨语言可复现。
 
@@ -68,7 +69,21 @@ pub const VALUE_SPECIAL: &str = "'\"<>=;(){}[]|&%";
 /// 分隔符连跑（注入语句常见 `;;`、`||`、`,,`）
 pub const DELIM_CHARS: &str = ";|&,";
 
-pub const FEATURE_DIM: usize = 80;
+// ---- v3 G 组：参数值域内的 SQLi 绕过原语（与 python/features.py 逐位一致）----
+pub const G_V3_NAMES: [&str; 8] = [
+    "val_quote_odd_flag", "sql_alt_or_flag", "str_literal_cmp_r",
+    "sql_like_regexp_r", "sql_kw_in_set_r", "bool_arith_flag",
+    "val_compare_r", "paren_in_val_r",
+];
+pub const H_V3_NAMES: [&str; 8] = [
+    "hdr_sqli_marker_flag", "hdr_quote_odd_flag", "hdr_alt_or_flag",
+    "hdr_literal_cmp_r", "hdr_like_regexp_r", "hdr_strong_word_r",
+    "hdr_special_r", "hdr_log_len",
+];
+pub const SQL_ALT_VALUE_WORDS: [&str; 4] = ["in", "between", "not", "exists"];
+pub const VALUE_CMP_CHARS: &str = "=<>!";
+pub const HDR_SPECIAL: &str = "'\";()=<>!%";
+pub const FEATURE_DIM: usize = 96;
 
 #[derive(Debug, Clone, Default)]
 pub struct Request {
@@ -76,6 +91,10 @@ pub struct Request {
     pub path: String,
     pub query: String,
     pub body: String,
+    pub cookie: String,
+    pub ua: String,
+    pub referer: String,
+    pub headers: String,
 }
 
 impl Request {
@@ -86,6 +105,10 @@ impl Request {
             path: g("path"),
             query: g("query"),
             body: g("body"),
+            cookie: g("cookie"),
+            ua: g("ua"),
+            referer: g("referer"),
+            headers: g("headers"),
         }
     }
 }
@@ -216,6 +239,49 @@ fn has_union_select_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"union\s+(all\s+)?select").unwrap())
 }
 
+/// `'a'=`-式「引号字面量 + 比较符」（对应 python LITERAL_CMP_RE）
+fn literal_cmp_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"['"][A-Za-z0-9_]{1,64}['"]\s*[<>!=]{1,2}"#).unwrap())
+}
+
+/// SQL 形态 like/rlike/regexp：后跟引号或左括号（对应 python LIKE_RE）
+fn like_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?i)\b(?:like|rlike|regexp)\b\s*['"(]"#).unwrap())
+}
+
+/// 布尔算术拼接 `) * (`（对应 python BOOL_ARITH_RE）
+fn bool_arith_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"\)\s*[*+\-/]\s*\("#).unwrap())
+}
+
+/// `or <word> =`（对应 python HDR_OR_EQ_RE）
+fn hdr_or_eq_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?i)\bor\b\s*['"]?\w+['"]?\s*="#).unwrap())
+}
+
+/// 按 `token_char` 切 token 并小写计数（hdr_strong_word 用）
+fn token_counts_bag(hay: &str) -> HashMap<String, usize> {
+    let mut tok: HashMap<String, usize> = HashMap::new();
+    let mut buf = String::with_capacity(16);
+    for c in hay.chars() {
+        if token_char(c) {
+            buf.push(c.to_ascii_lowercase());
+        } else {
+            if !buf.is_empty() {
+                *tok.entry(std::mem::take(&mut buf)).or_insert(0) += 1;
+            }
+        }
+    }
+    if !buf.is_empty() {
+        *tok.entry(buf).or_insert(0) += 1;
+    }
+    tok
+}
+
 fn title_case(w: &str) -> String {
     let mut c = w.chars();
     match c.next() {
@@ -224,7 +290,7 @@ fn title_case(w: &str) -> String {
     }
 }
 
-/// 抽取 80 维特征（与 Python v2 逐位对齐）
+/// 抽取特征（v3：96 维，与 Python v3 逐位对齐）
 pub fn extract(req: &Request) -> Vec<f32> {
     let method = {
         let m = if req.method.is_empty() { "GET" } else { &req.method };
@@ -422,6 +488,76 @@ pub fn extract(req: &Request) -> Vec<f32> {
         let s = c.to_string();
         push!(count(&raw_all, &s) as f64 / total);
     }
+
+    // G 参数值域结构（8，v3）——与 python/features.py 的 `transform()` v3 分支逐位一致
+    let val_quote_odd = vals.iter().any(|v| v.matches('\'').count() % 2 == 1);
+    let val_alt_or = vals.iter().any(|v| v.contains("||") || v.contains("&&"));
+    let lit_cmp = vals.iter().map(|v| literal_cmp_re().find_iter(v).count()).sum::<usize>();
+    let like_hits =
+        vals.iter().map(|v| like_re().find_iter(v).count()).sum::<usize>();
+    let mut kw_in_set = 0usize;
+    for v in &vals {
+        let mut buf = String::with_capacity(16);
+        for c in v.chars() {
+            if token_char(c) {
+                buf.push(c.to_ascii_lowercase());
+            } else {
+                if !buf.is_empty() && SQL_ALT_VALUE_WORDS.contains(&buf.as_str()) {
+                    kw_in_set += 1;
+                }
+                buf.clear();
+            }
+        }
+        if !buf.is_empty() && SQL_ALT_VALUE_WORDS.contains(&buf.as_str()) {
+            kw_in_set += 1;
+        }
+    }
+    let bool_arith = bool_arith_re().is_match(&raw_all);
+    let val_cmp = vals
+        .iter()
+        .map(|v| v.chars().filter(|c| VALUE_CMP_CHARS.contains(*c)).count())
+        .sum::<usize>();
+    let val_paren = vals
+        .iter()
+        .map(|v| v.chars().filter(|c| *c == '(' || *c == ')').count())
+        .sum::<usize>();
+
+    push!(val_quote_odd as i32);
+    push!(val_alt_or as i32);
+    push!(if val_total > 0 { lit_cmp as f64 / val_total as f64 } else { 0.0 });
+    push!(if val_total > 0 { like_hits as f64 / val_total as f64 } else { 0.0 });
+    push!(if val_total > 0 { kw_in_set as f64 / val_total as f64 } else { 0.0 });
+    push!(bool_arith as i32);
+    push!(if val_total > 0 { val_cmp as f64 / val_total as f64 } else { 0.0 });
+    push!(if val_total > 0 { val_paren as f64 / val_total as f64 } else { 0.0 });
+
+    // H 头部注入面（8，v3/Phase B）——对应 python/features.py 的 H 分支，逐位一致
+    let hdr = format!("{} {} {}", req.cookie, req.referer, req.headers);
+    let hdr_low = hdr.to_lowercase();
+    let hdr_toks = token_counts_bag(&hdr_low);
+    let (hdr_s, _hw) = cat_hits(&hdr_low, &hdr_toks, SQL_STRONG_WORDS, &[], SQL_STRONG_SYMS, &[]);
+    let hdr_quote_odd = count(&hdr, "'") % 2 == 1;
+    let hdr_alt_or = hdr.contains("||") || hdr.contains("&&");
+    let hdr_literal = literal_cmp_re().find_iter(&hdr).count();
+    let hdr_like = like_re().find_iter(&hdr).count();
+    let hdr_marker = hdr_alt_or
+        || hdr_or_eq_re().is_match(&hdr_low)
+        || literal_cmp_re().is_match(&hdr)
+        || like_re().is_match(&hdr)
+        || hdr_low.contains("--")
+        || hdr_low.contains("/*")
+        || hdr_s > 0;
+    let hdr_special = hdr.chars().filter(|c| HDR_SPECIAL.contains(*c)).count();
+    let hdr_len = hdr.chars().count() as f64;
+    let hdn = if hdr_len > 0.0 { hdr_len } else { 0.0 };
+    push!(hdr_marker as i32);
+    push!(hdr_quote_odd as i32);
+    push!(hdr_alt_or as i32);
+    push!(if hdn > 0.0 { hdr_literal as f64 / hdn } else { 0.0 });
+    push!(if hdn > 0.0 { hdr_like as f64 / hdn } else { 0.0 });
+    push!(if hdn > 0.0 { hdr_s as f64 / hdn } else { 0.0 });
+    push!(if hdn > 0.0 { hdr_special as f64 / hdn } else { 0.0 });
+    push!(hdr_len.ln_1p());
 
     debug_assert_eq!(f.len(), FEATURE_DIM);
     f

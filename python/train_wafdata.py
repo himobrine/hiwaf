@@ -89,6 +89,9 @@ def _load_extra(paths) -> list:
                     "label": lab,
                     "source": str(d.get("source") or "extra-human"),
                 }
+                # Phase B：头部字段（cookie/ua/referer/headers）透传，缺失留空
+                for k in ("cookie", "ua", "referer", "headers"):
+                    row[k] = str(d.get(k) or "")
                 key = (row["method"], row["path"], row["query"], row["body"])
                 if key in seen:
                     continue
@@ -109,7 +112,7 @@ def describe(rows, title):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="新 traindata 监督训练（warm start 现役）")
-    ap.add_argument("--features", choices=["v1", "v2"], default="v2")
+    ap.add_argument("--features", choices=["v2", "v3"], default="v3")
     ap.add_argument("--rounds", type=int, default=400)
     ap.add_argument("--depth", type=int, default=8)
     ap.add_argument("--lr", type=float, default=0.1)
@@ -221,7 +224,7 @@ def main() -> None:
         args.features, train, test, valid,
         rounds=args.rounds, depth=args.depth, lr=args.lr,
         export=args.export, run_name=args.run_name or (
-            "wafdata_v2_warm" if parent else "wafdata_v2_scratch"),
+            "wafdata_v3_warm" if parent else "wafdata_v3_scratch"),
         info=info, es=args.es, balance=args.balance,
         es_set="valid", local_eval=None, valid_eval=valid,
         out_dir=out_dir, artifact_name=args.artifact_name,

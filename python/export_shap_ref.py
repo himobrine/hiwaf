@@ -20,14 +20,22 @@ N_SAMPLES = 64  # 参考集规模（验证用）
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser(description="导出 XGBoost pred_contribs（TreeSHAP 参考）")
+    ap.add_argument("--testvec", default=os.path.join(ART, "testvec.json"),
+                    help="输入请求特征（testvec.json 的 features 字段）")
+    ap.add_argument("--xgb-model", default=os.path.join(ART, "xgb_model.json"))
+    ap.add_argument("--out", default=os.path.join(ART, "shap_ref.json"))
+    args = ap.parse_args()
+
     import xgboost as xgb
 
-    with open(os.path.join(ART, "testvec.json"), "r", encoding="utf-8") as f:
+    with open(args.testvec, "r", encoding="utf-8") as f:
         tv = json.load(f)
     X = np.asarray(tv["features"], dtype=np.float32)[:N_SAMPLES]
 
     booster = xgb.Booster()
-    booster.load_model(os.path.join(ART, "xgb_model.json"))
+    booster.load_model(args.xgb_model)
     dm = xgb.DMatrix(X, feature_names=[f"f{i}" for i in range(X.shape[1])])
 
     margin = booster.predict(dm, output_margin=True)
@@ -50,7 +58,7 @@ def main():
            "features": X.tolist(),
            "contribs": c.tolist(),
            "margin": np.asarray(margin).tolist()}
-    path = os.path.join(ART, "shap_ref.json")
+    path = os.path.abspath(args.out)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f)
     print(f"[shap_ref] wrote {path}")

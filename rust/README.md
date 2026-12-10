@@ -44,7 +44,7 @@
 
 | 阶段 | p50 | p99 |
 |---|---|---|
-| 特征提取（80 维，纯 Rust） | 0.006 ms | 0.011 ms |
+| 特征提取（96 维，纯 Rust） | 0.006 ms | 0.011 ms |
 | XGBoost（ONNX/ort，g2 4000 棵树） | 0.053 ms | 0.110 ms |
 | Isolation Forest（精简 ONNX/ort） | 0.004 ms | 0.005 ms |
 | TreeSHAP 全类（4000 棵树 / 5 类） | 0.576 ms | 1.210 ms |
@@ -84,7 +84,7 @@ rust/
 ├── build.sh             # Linux 构建包装（统一 CARGO_TARGET_DIR）
 └── src/
     ├── main.rs          # 加载模型 → 一致性校验（含阈值判定）→ 延迟基准
-    ├── features.rs      # 80 维特征提取的 Rust 移植（对齐 python/features.py v2）
+    ├── features.rs      # 96 维特征提取的 Rust 移植（对齐 python/features.py v3）
     ├── decision.rs      # 三通道融合：监督/零日阈值 + 规则权重和（FUSION_2/FUSION_3）
     └── shap.rs          # TreeSHAP（path-dependent）Rust 实现
 ```
@@ -111,7 +111,7 @@ Python 侧配套产物（`../python/artifacts/`）：
 > `pending_restart`。
 
 配套 Python 脚本：
-- 正式产物（监督通道）：`train_realdata.py --features v2 --hard-neg lexical --export`
+- 正式产物（监督通道）：`train_realdata.py --features v3 --hard-neg lexical --export`
 - 正式产物（零日通道）：`iforest_lean_onnx.py --data csic --export`
 - **判定策略**：`thresholds.py --pool csic`（标定两条阈值 -> `decision_policy.json`）
 - 融合评估：`p3_fusion.py`
@@ -153,7 +153,7 @@ cd rust
 
 ```bat
 cd python
-py -3.10 train_realdata.py --features v2 --hard-neg lexical --export  :: 监督通道（含困难负样本）
+py -3.10 train_realdata.py --features v3 --hard-neg lexical --export  :: 监督通道（含困难负样本）
 py -3.10 iforest_lean_onnx.py --data csic --export  :: 零日通道（CSIC 正常 30,000，80 维）
 py -3.10 thresholds.py --pool csic                 :: 标定两条阈值 -> decision_policy.json
 py -3.10 export_testvec.py                         :: 特征/推理/判定期望（直接读已导出产物）

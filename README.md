@@ -44,7 +44,7 @@
 
 | 通道 | 模型 / 依据 | 分数定义 | 单独动作 |
 |---|---|---|---|
-| 监督 | XGBoost 多分类（80 维特征） | `1 - P(normal)` | **block** |
+| 监督 | XGBoost 多分类（96 维特征 v3） | `1 - P(normal)` | **block** |
 | 规则 | 自撰规则集（权重 + 阻断线） | 命中规则权重和 | **block**（达到阻断线时） |
 | 零日 | Isolation Forest（精简 ONNX） | `-avg_path_len` | **alert only**（永不单独阻断） |
 
@@ -81,7 +81,7 @@ flowchart LR
   C[客户端] --> W["waf-collector<br/>Pingora 0.9 · :6188"]
   W -->|转发| B[业务后端]
   W -->|原始 jsonl · 无 label| R[(traindata/proxy)]
-  W -->|进程内判定| E["waf_ai_proto<br/>80 维特征 → XGB / IForest / 规则 / TreeSHAP"]
+  W -->|进程内判定| E["waf_ai_proto<br/>96 维特征 → XGB / IForest / 规则 / TreeSHAP"]
   E -->|block · alert · allow| W
   R --> I[ingest]
   I --> DB[(SQLite events)]
@@ -296,10 +296,10 @@ netstat -ano -p tcp | findstr LISTENING
 cd python
 
 # 监督通道：正式配方（真实数据 + 困难良性负样本）
-python train_realdata.py --features v2 --hard-neg lexical --export
+python train_realdata.py --features v3 --hard-neg lexical --export
 
 # 增量训练（warm start）：从上一代继续加树
-python train_realdata.py --features v2 --hard-neg lexical --export \
+python train_realdata.py --features v3 --hard-neg lexical --export \
     --parent-model artifacts/models/supervised/gen-0001-<sha>/xgb_model.json
 
 # 零日通道

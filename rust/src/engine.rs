@@ -32,8 +32,8 @@ pub const IF_ONNX: &str = "iforest_lean_v20261015_001.onnx";
 pub const POLICY_JSON: &str = "decision_policy.json";
 /// 树件（TreeSHAP 需要节点 `cover`；ONNX 里没有）——可缺失，缺失即不做归因。
 pub const XGB_TREES_JSON: &str = "xgb_trees.json";
-/// 80 维特征名（`python/export_feature_names.py` 生成）——可缺失，缺失即不做归因。
-pub const FEATURE_NAMES_JSON: &str = "feature_names_v2.json";
+/// 96 维特征名（`python/export_feature_names.py` 生成）——可缺失，缺失即不做归因。
+pub const FEATURE_NAMES_JSON: &str = "feature_names_v3.json";
 /// 归因返回的特征数（**诊断展示用**，不参与判定）。
 pub const SHAP_TOPK: usize = 8;
 

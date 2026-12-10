@@ -23,11 +23,23 @@
 
 ## 特征通道
 
-`features.py` 为 **v2（80 维）**。v1（78 维）保留为 `features_v1.py` 仅用于 A/B 复现。
+`features.py` 为 **v3（96 维，默认）**。v2（80 维）仍可 `FeatureExtractor(version="v2")` 复现；
+v1（78 维）保留为 `features_v1.py` 仅用于 A/B 复现。
 
 ```
 A 请求形态 11  B 组成/熵 11  C 关键词 16  D 攻击模式 4  E 结构/语法 8  F 特殊字符占比 30
+G 参数值域结构 8—— val_quote_odd_flag / sql_alt_or_flag / str_literal_cmp_r /
+  sql_like_regexp_r / sql_kw_in_set_r / bool_arith_flag / val_compare_r / paren_in_val_r
+H 头部注入面 8 —— hdr_sqli_marker_flag / hdr_quote_odd_flag / hdr_alt_or_flag /
+  hdr_literal_cmp_r / hdr_like_regexp_r / hdr_strong_word_r / hdr_special_r / hdr_log_len
 ```
+
+v3 新增（report 修复）：G 组在**参数值域内**直接刻画 SQLi 绕过原语 —— `||`/`&&` 替代
+`or`/`and`、引号逃逸、`'a'='a` 式字符串比较、`like`/`rlike`/`regexp`、布尔乘法 `(a)*(b)`、
+`in`/`between`、`<>` 等；H 组把 **Cookie / Referer / 注入面头（XFF 等）** 纳入 AI 通道
+（请求行可选字段 `cookie/referer/headers`）。**User-Agent 刻意不进特征**
+（report3：判定必须对 UA 恒不变），UA 携带的攻击由**确定性 UA 作用域规则**拦截
+（`rules_authoritative.json` 的 `sqli_ua_*` 系列）。0-79 位与 v2 完全一致（只追加不改位）。
 
 v2 的关键修复（v1 用子串计数 + 未归一化，导致正常英文长文本被大量误报）：
 
@@ -42,7 +54,7 @@ v2 的关键修复（v1 用子串计数 + 未归一化，导致正常英文长�
 
 | 文件 | 作用 |
 |---|---|
-| `features.py` | **v2 结构化特征（80 维）** + 可选 128 维字符 3-gram 哈希 |
+| `features.py` | **v3 结构化特征（96 维；默认）** + 可选 128 维字符 3-gram 哈希；`version="v2"` 可复现 80 维 |
 | `features_v1.py` | v1 特征（78 维），仅用于 A/B |
 | `dataset.py` | 合成请求数据（链路自检用） |
 | `realdata.py` | **旧语料加载器（2026-11 已失效）**：CSIC 2010 / HTTP Params / datacon 的路径与文件已删除；仅保留历史实现供旧脚本 import。**新代码请用 `realdata_waf.py`** |
@@ -64,7 +76,7 @@ v2 的关键修复（v1 用子串计数 + 未归一化，导致正常英文长�
 | `p5_flow_spike.py` | **流级通道 spike**（REALDATA §8.6.6，工作项 F0）：CIC-IDS2017 抽样；随机切分 vs **跨文件**留出两种协议 + 去 `Destination Port` 对照，回答"流级特征到底有没有可分性" |
 | `p7_rule_mining.py` | **字典 → 规则候选**（REALDATA §8.6.7）：容错解析损坏的 `WEB_APPLICATION_PAYLOADS.jsonl`；每条候选规则在 37,000 条真实良性文本上量误报，产出 `artifacts/rule_candidates.json`（含**原文 vs URL 解码**对照与"池支持度"） |
 | `p8_proxy_e2e.py` | **采集数据面端到端验证**（REALDATA §8.8）：起上游+起 `waf-collector` → 发含攻击 body 的请求 → 校验原始 jsonl（**无 label**、body 逐字节、截断后 `body_len` 仍为真实总长、流级字段、转义往返）→ 跑 `collect_http_log.py --canary-prefix` 按**出处**标注 → 阶段 B 用 `--score` 验证**dry-run 判定**（不阻断、`zero_day_enabled=false` ⇒ 不告警、`pred` 进不了标签、**SHAP Top-8 已写入**）→ `artifacts/p8_proxy_e2e.json`（当前 **43/43 PASS**） |
-| `export_feature_names.py` | **80 维特征名的单一来源**：从 `features.py` 导出 `artifacts/feature_names_v2.json`，Rust 采集面（归因贴名）与前端共用；启动期断言维度 = 80 |
+| `export_feature_names.py` | **96 维特征名的单一来源**：从 `features.py` 导出 `artifacts/feature_names_v3.json`，Rust 采集面（归因贴名）与前端共用；启动期断言维度 = 96 |
 | `service/` | **控制面 API**（FastAPI + SQLite + JWT/RBAC + 审计）：总览/事件/告警/策略/反馈/规则/模型/任务/审计；见 `service/README.md` |
 | `ioc_inwild_attack.txt` | 从 error log 挖真实在野攻击用的 IOC 正则（**只用于造测试集，禁止用于训练标签**） |
 | `textsim.py` | 载荷**重复/同源判定**（数字掩码模板 + 字符 4-5gram 余弦 + 并查集聚类）；供审计与分组留出共用 |
@@ -113,7 +125,7 @@ py -3.10 iforest_lean_onnx.py --data waf --trees 200 --parent-model artifacts/if
 py -3.10 thresholds.py --pool file:artifacts/models/zero_day/gen-0003-*/calibration_pool.jsonl --train-keys artifacts/models/zero_day/gen-0003-*/training_keys.txt --rules artifacts/rules_authoritative.json --zero-day on --zero-day-fpr 0.005 --out artifacts/decision_policy.json
 
 :: 旧语料（已删除）：
-::   py -3.10 train_realdata.py --features v2 --hard-neg lexical --export
+::   py -3.10 train_realdata.py --features v3 --hard-neg lexical --export
 ::   py -3.10 iforest_lean_onnx.py --data csic --export
 ::   py -3.10 thresholds.py --pool csic
 
@@ -177,7 +189,7 @@ py -3.10 smoke_test.py
 - 标签：`0 normal / 1 sqli / 2 xss / 3 cmdi / 4 traversal`；也接受 `normal`、`sqli`、
   `path-traversal` 等别名。CSV/JSON 优先用行内 `label` / `attack_type`，缺失时用上传时选的
   `default_label`；pcap 只能用 `default_label`。
-- 只接受原始请求字段；**预计算特征 CSV 会被拒绝**（保证与线上 80 维特征同源）。
+- 只接受原始请求字段；**预计算特征 CSV 会被拒绝**（保证与线上 96 维特征同源）。
 
 **两种训练模式**
 
@@ -212,7 +224,7 @@ py -3.10 upload_parse.py --input data.csv --out %TEMP%\up1 --role supervised
 py -3.10 upload_parse.py --input cap.pcap --out %TEMP%\up2 --role benign --default-label 0
 
 :: 只用上传数据训练监督通道（清单由控制台写到 artifacts\staging\task_<id>\datasets.json）
-py -3.10 train_realdata.py --features v2 --export ^
+py -3.10 train_realdata.py --features v3 --export ^
     --upload-manifest artifacts\staging\task_1\datasets.json --upload-mode only --calib-mode auto
 
 :: 官方 + 上传，零日通道
@@ -287,7 +299,7 @@ py -3.10 p8_proxy_e2e.py
 > 阈值与部分指标已变（监督 1%FPR 阈值 `0.721004`）。换模型后请按同口径重跑再引用，
 > 不要跨代比较阈值数字。现役门禁结果见根 `README.md`「当前状态」。
 
-> **正式产物配方**：`train_realdata.py --features v2 --hard-neg lexical --export`
+> **正式产物配方**：`train_realdata.py --features v3 --hard-neg lexical --export`
 > （payload_train + lexical 正常前一半 500 条；评估用 lexical 留出的后一半 500 条 + 全部异常）。
 > 理由见 `../REALDATA_EVALUATION.md` §8：误报的瓶颈是训练数据未覆盖部署分布（OOD）。
 

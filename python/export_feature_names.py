@@ -1,19 +1,19 @@
-"""导出 80 维特征名（契约 v2），供 Python / Rust / 前端三处共用（**单一来源**）。
+"""导出 96 维特征名（契约 v3），供 Python / Rust / 前端三处共用（**单一来源**）。
 
 为什么需要它
 ------------
 控制台的「请求取证详情」页要把 TreeSHAP 的 Top-K 贡献显示成**可读特征名**，而
 特征顺序的唯一事实来源是 `features.py::FeatureExtractor._base_names()`。把名字固化成
-`artifacts/feature_names_v2.json` 后：
+`artifacts/feature_names_v3.json` 后：
 
   * Rust `engine.rs` 加载它，按 `features.rs` 的 `push!` 顺序给贡献项贴名，
     并在启动期断言 `len(names) == FEATURE_DIM`（错位即失败，**不会静默算歪**）；
-  * 前端只读这一份，不再自己写死 80 个字段名。
+  * 前端只读这一份，不再自己写死 88 个字段名。
 
 用法：
     py -3.10 export_feature_names.py
 产物：
-    artifacts/feature_names_v2.json
+    artifacts/feature_names_v3.json
 """
 from __future__ import annotations
 
@@ -23,8 +23,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(HERE, "artifacts")
-OUT = os.path.join(ART, "feature_names_v2.json")
-EXPECT_DIM = 80
+OUT = os.path.join(ART, "feature_names_v3.json")
+EXPECT_DIM = 96
+FEATURE_VERSION = "v3"
 
 
 def main() -> int:
@@ -43,7 +44,7 @@ def main() -> int:
         raise SystemExit(f"[names] 存在重名特征：{dup}")
 
     doc = {
-        "version": "v2",
+        "version": FEATURE_VERSION,
         "dim": len(names),
         "source": "python/features.py::FeatureExtractor._base_names()",
         "note": "Rust rust/src/features.rs 的 push! 顺序必须与此一致（启动期断言 dim）。",

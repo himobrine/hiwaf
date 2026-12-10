@@ -563,6 +563,12 @@ impl Collector {
                 path: path.to_string(),
                 query: query.to_string(),
                 body: body.to_string(),
+                // Phase B：AI 通道补齐头部注入面（Cookie / UA / Referer / 白名单头）。
+                // cookie 与 headers_text 在本函数上文由 header_texts() 得到。
+                cookie: cookie.clone(),
+                ua: ua.to_string(),
+                referer: referer.to_string(),
+                headers: headers_text.clone(),
             };
             // 池里每个引擎一把锁：worker 之间不再排同一个 `Mutex`。
             let (mut pred, lock_ms) = pool.with(|eng| match eng.score_with_rules(&req, &rule_ev) {

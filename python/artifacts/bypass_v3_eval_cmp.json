@@ -1,0 +1,106 @@
+{
+  "corpus": {
+    "attack": 14,
+    "benign": 12
+  },
+  "models": {
+    "live": {
+      "path": "artifacts\\xgboost_v20261015_001.onnx",
+      "features_version": "v2",
+      "threshold_p99_benign": 0.813523,
+      "fpr_benign_at_thr": 0.08333,
+      "detect_attack_at_thr": 0.9286,
+      "attack_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.8831,
+        1.0,
+        1.0,
+        0.9996,
+        0.0487,
+        0.9999,
+        1.0,
+        1.0,
+        0.9999
+      ],
+      "benign_scores": [
+        0.8784,
+        0.2119,
+        0.0084,
+        0.0,
+        0.0009,
+        0.0082,
+        0.277,
+        0.2886,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "detect_report_original_at_thr": 0.8889,
+      "report_scores": [
+        0.9995,
+        0.9994,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.9934
+      ]
+    },
+    "v3": {
+      "path": "artifacts\\staging\\waf2026_v3\\model.onnx",
+      "features_version": "v3",
+      "threshold_p99_benign": 0.573935,
+      "fpr_benign_at_thr": 0.08333,
+      "detect_attack_at_thr": 1.0,
+      "attack_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.9777,
+        1.0,
+        1.0,
+        1.0,
+        0.9685,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "benign_scores": [
+        0.6433,
+        0.0035,
+        0.0123,
+        0.0,
+        0.0001,
+        0.0,
+        0.0103,
+        0.0022,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "detect_report_original_at_thr": 0.8889,
+      "report_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.9988
+      ]
+    }
+  }
+}

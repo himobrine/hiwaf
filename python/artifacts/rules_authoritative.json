@@ -8,14 +8,14 @@
  ],
  "min_weight_to_block": 1.0,
  "counts": {
-  "total": 91,
-  "block": 41,
+  "total": 99,
+  "block": 49,
   "alert": 50,
   "mined": 21,
-  "custom": 70,
+  "custom": 78,
   "crs": 0,
   "wafjson": 66,
-  "proven": 77,
+  "proven": 85,
   "user_override": 14,
   "testing": 0,
   "breaker": 0,
@@ -26,7 +26,7 @@
    "keep": 7
   },
   "by_kind": {
-   "detector": 87,
+   "detector": 95,
    "guard": 4
   }
  },
@@ -28619,6 +28619,174 @@
     "action_requested": "block",
     "action_forced": null,
     "breaker": null
+   }
+  },
+  {
+   "id": "sqli_ua_tautology",
+   "name": "sqli_ua_tautology",
+   "regex": "(?i)\\b(or|and)\\b\\s*['\\\"]?\\d+['\\\"]?\\s*=\\s*['\\\"]?\\d+",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_quote_cmp",
+   "name": "sqli_ua_quote_cmp",
+   "regex": "(?i)['\\\"][A-Za-z0-9_]{1,64}['\\\"]\\s*[=<>!]{1,2}\\s*['\\\"\\w]",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_double_pipe",
+   "name": "sqli_ua_double_pipe",
+   "regex": "(?i)\\|\\|",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_comment_tail",
+   "name": "sqli_ua_comment_tail",
+   "regex": "(?i)(--[ ]|/\\*|#)",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_union_select",
+   "name": "sqli_ua_union_select",
+   "regex": "(?i)\\bunion\\b[\\s/*+%]{0,4}\\bselect\\b",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_time_func",
+   "name": "sqli_ua_time_func",
+   "regex": "(?i)\\b(sleep|benchmark|pg_sleep|waitfor\\s+delay)\\b",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_like_re",
+   "name": "sqli_ua_like_re",
+   "regex": "(?i)\\b(like|rlike|regexp)\\b\\s*['\\\"]",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_ua_op_adjacent",
+   "name": "sqli_ua_op_adjacent",
+   "regex": "(?i)['\\\"]\\s*(<>|!=|<=|>=)\\s*['\\\"]",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
    }
   }
  ]

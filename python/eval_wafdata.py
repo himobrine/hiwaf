@@ -32,7 +32,7 @@ from features import FeatureExtractor                        # noqa: E402
 
 ART = os.path.join(HERE, "artifacts")
 LIVE_ONNX = os.path.join(ART, "xgboost_v20261015_001.onnx")
-NEW_ONNX = os.path.join(ART, "staging", "waf2026", "model.onnx")
+NEW_ONNX = os.path.join(ART, "staging", "waf2026_v3b", "model.onnx")
 SCRATCH_ONNX = os.path.join(ART, "staging", "waf2026_scratch", "model.onnx")
 LABEL_NAMES = {0: "normal", 1: "sqli", 2: "xss", 3: "cmdi", 4: "traversal"}
 FPR_TARGETS = (0.001, 0.01, 0.03)
@@ -110,7 +110,7 @@ def main() -> None:
     import onnxruntime as ort
 
     fx = FeatureExtractor()
-    assert len(fx.names) == 80, len(fx.names)
+    assert len(fx.names) == 96, len(fx.names)
 
     print("[data] 构建数据集 ...")
     ds = rw.build_dataset(verbose=True)
@@ -118,12 +118,6 @@ def main() -> None:
     pq = ds["parquet_test"]
     pq_norm = [r for r in pq if r["label"] == 0]
     pq_atk = [r for r in pq if r["label"] is None]
-
-    print("[data] 特征 ...")
-    X_test = to_X(fx, test, "test")
-    X_hold = to_X(fx, hold, "benign_holdout")
-    X_pqn = to_X(fx, pq_norm, "parquet_test/normal")
-    X_pqa = to_X(fx, pq_atk, "parquet_test/anomalous")
 
     y_test = np.asarray([r["label"] for r in test])
     src_test = [r["source"].split("-")[0] for r in test]
@@ -143,6 +137,40 @@ def main() -> None:
         models[name] = p
     if not models:
         raise SystemExit("没有可评估的 ONNX（先训练或检查路径）")
+
+    # 按模型输入维自动选 v2/v3 特征解释（模型可能混代），每个集合 × 版本预计算一次。
+    def onnx_input_dim(path: str):
+        s0 = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+        d = s0.get_inputs()[0].shape
+        return int(d[1]) if len(d) > 1 and d[1] is not None else None
+
+    versions: dict[str, list] = {}
+    X_cache: dict[str, np.ndarray] = {}
+    sets = {"test": (test, "test"), "hold": (hold, "benign_holdout"),
+            "pqn": (pq_norm, "parquet_test/normal"), "pqa": (pq_atk, "parquet_test/anomalous")}
+
+    def ensure_X(ver: str):
+        if ver in versions:
+            return
+        vfx = FeatureExtractor(version=ver)
+        print(f"  [fx:{ver}] 预计算 {len(vfx.names)} 维 ...")
+        for key, (rows, note) in sets.items():
+            X_cache[f"{ver}:{key}"] = to_X(vfx, rows, f"{note}[{ver}]")
+        versions[ver] = vfx.names
+
+    for mname, mpath in list(models.items()):
+        dim = onnx_input_dim(mpath)
+        if dim == 80:
+            ensure_X("v2")
+        elif dim == 96:
+            ensure_X("v3")
+        else:
+            print(f"  !! {mname} 输入维 {dim} 无法识别，跳过")
+            models.pop(mname, None)
+    if not versions:
+        raise SystemExit("没有任何可评估的模型")
+    for ver in versions:
+        print(f"  [fx:{ver}] {len(versions[ver])} 维已就绪")
 
     report = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -172,14 +200,15 @@ def main() -> None:
 
 
     for name, path in models.items():
-        print(f"\n=== {name} ===")
+        ver = "v3" if onnx_input_dim(path) == 96 else "v2"
+        print(f"\n=== {name}  (features {ver}) ===")
         sess = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
         t0 = time.time()
-        p_test = probs(sess, X_test)
-        p_hold = probs(sess, X_hold)
-        p_pqn = probs(sess, X_pqn)
-        p_pqa = probs(sess, X_pqa)
-        print(f"  [onnx] 4 个集合推理 {time.time()-t0:.1f}s")
+        p_test = probs(sess, X_cache[f"{ver}:test"])
+        p_hold = probs(sess, X_cache[f"{ver}:hold"])
+        p_pqn = probs(sess, X_cache[f"{ver}:pqn"])
+        p_pqa = probs(sess, X_cache[f"{ver}:pqa"])
+        print(f"  [onnx] 4 个集合推理 {time.time()-t0:.1f}s ({ver})")
 
         yh = p_test.argmax(axis=1)
         acc = float((yh == y_test).mean())
