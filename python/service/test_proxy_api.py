@@ -120,6 +120,38 @@ class ProxyManagerTest(unittest.TestCase):
         res = pm.update_config({"rules": ""}, "admin")
         self.assertEqual(res["config"]["rules"], "")
 
+    def test_paths_persist_relative_to_root(self):
+        """保存的路径以相对 ROOT 的形式落库（换盘可移植），读回仍是当前盘绝对路径。"""
+        res = pm.update_config({"artifacts": str(config.ARTIFACTS)}, "admin")
+        self.assertEqual(res["config"]["artifacts"], str(config.ARTIFACTS.resolve()))
+        raw = db.one("SELECT value FROM app_settings WHERE key='proxy.artifacts'")["value"]
+        self.assertEqual(json.loads(raw), "python/artifacts")
+        # 相对串再次读回也解析到当前 ROOT 下的绝对路径。
+        self.assertEqual(pm.get_config()["artifacts"], str(config.ARTIFACTS.resolve()))
+
+    def test_legacy_drive_absolute_paths_remap_to_current_root(self):
+        """换盘后 DB 里残留的旧盘绝对路径要自动重映射到当前 ROOT，而不是启动失败。"""
+        db.execute(
+            "INSERT OR REPLACE INTO app_settings(key, value, updated_at, actor) "
+            "VALUES(?,?,?,?)",
+            ("proxy.artifacts", json.dumps(r"Z:\oldrepo\python\artifacts"),
+             db.now_ms(), "admin"))
+        db.execute(
+            "INSERT OR REPLACE INTO app_settings(key, value, updated_at, actor) "
+            "VALUES(?,?,?,?)",
+            ("proxy.rules",
+             json.dumps(r"Z:\oldrepo\python\artifacts\rules_authoritative.json"),
+             db.now_ms(), "admin"))
+        cfg = pm.get_config()
+        self.assertEqual(Path(cfg["artifacts"]), config.ARTIFACTS.resolve())
+        self.assertEqual(Path(cfg["rules"]), config.RULES_AUTHORITATIVE.resolve())
+        # 读配置时顺手把旧值回写成相对串，后续不再依赖旧盘。
+        raw = db.one("SELECT value FROM app_settings WHERE key='proxy.artifacts'")["value"]
+        self.assertEqual(json.loads(raw), "python/artifacts")
+        # argv 里也必须是当前盘路径。
+        argv = pm.build_argv(cfg, self.bin)
+        self.assertEqual(argv[argv.index("--artifacts") + 1], str(config.ARTIFACTS.resolve()))
+
     def test_build_argv_fixed_paths_and_flags(self):
         cfg = pm.get_config()
         cfg.update({

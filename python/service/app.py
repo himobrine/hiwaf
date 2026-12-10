@@ -1842,7 +1842,7 @@ def policy_promote(body: PromoteIn, request: Request,
         "log": p.stdout,
         "checklist": {
             "testvec": "thresholds.py 已自动刷新 testvec.json",
-            "rust_gate": r"必须重跑 F:\waf\rust\build.bat run --release，确认门禁全绿",
+            "rust_gate": r"必须重跑 <项目根>\rust\build.bat run --release，确认门禁全绿",
             "reload": "采集器启动时读取策略；当前无热重载，改策略后需重启 waf-collector",
         },
     }

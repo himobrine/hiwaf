@@ -232,9 +232,9 @@ PROXY_DEFAULTS = {
 _EXE = "waf-collector.exe" if os.name == "nt" else "waf-collector"
 #: 二进制只从这些固定位置解析（外加 `WAF_COLLECTOR_BIN` 覆盖），不接受请求传入。
 #:
-#: 顺序：仓库 `bin/`（构建脚本发布到这里）→ 仓库内 target → `WAF_CARGO_TARGET` →
-#: 本机旧缓存 `E:\waf-target` → 一键安装的便携缓存（Windows `%LOCALAPPDATA%` /
-#: Linux `~/.cache`）→ 旧 `rust/target`。
+#: 顺序：仓库 `bin/`（构建脚本发布到这里）→ 仓库内 target → `WAF_CARGO_TARGET`
+#: → 一键安装的便携缓存（Windows `%LOCALAPPDATA%` / Linux `~/.cache`）→ 旧
+#: `rust/target`。**不写死任何盘号**：换盘后仓库 `bin/` 或 `LOCALAPPDATA` 缓存即可命中。
 _CARGO_TARGET_ENV = os.environ.get("WAF_CARGO_TARGET", "").strip()
 PROXY_BIN_CANDIDATES = [
     ROOT / "bin" / _EXE,
@@ -244,11 +244,15 @@ PROXY_BIN_CANDIDATES = [
 if _CARGO_TARGET_ENV:
     PROXY_BIN_CANDIDATES.append(Path(_CARGO_TARGET_ENV) / "release" / _EXE)
 PROXY_BIN_CANDIDATES += [
-    Path(r"E:\waf-target") / "release" / _EXE,
     Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "waf-cargo-target" / "release" / _EXE,
     Path.home() / ".cache" / "waf-cargo-target" / "release" / _EXE,
     ROOT / "rust" / "target" / "release" / _EXE,
 ]
+#: 旧机/旧盘构建缓存兜底（作者机器是 `E:\waf-target`）。放在**最后**：只有它真实存在
+#: 时才命中，换盘/换机（无 E: 盘）自然跳过，不会把采集器钉死在某一个盘。
+_legacy_target = os.environ.get("WAF_LEGACY_CARGO_TARGET", r"E:\waf-target").strip()
+if _legacy_target:
+    PROXY_BIN_CANDIDATES.append(Path(_legacy_target) / "release" / _EXE)
 #: 托管进程的 PID 文件与日志（都在控制台日志目录下）。
 PROXY_PID_NAME = "proxy.pid"
 PROXY_LOG_KEEP = 10

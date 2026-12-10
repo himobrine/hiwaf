@@ -17,17 +17,40 @@ from . import config
 BIN_NAME = "waf-ai-proto"
 
 
+def _default_target() -> str:
+    """构建缓存目录默认值：环境变量优先，否则用一键安装的便携缓存。
+
+    **不写死盘号**：换盘/换机后 `%LOCALAPPDATA%`（Windows）/ `~/.cache`（Linux）
+    仍然有效，与 `rust/build.bat`、`proxy/build.bat` 的回退逻辑一致。
+    """
+    env = os.environ.get("WAF_CARGO_TARGET", "").strip()
+    if env:
+        return env
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    else:
+        base = str(Path.home() / ".cache")
+    return os.path.join(base, "waf-cargo-target")
+
+
 def _candidates() -> List[Path]:
     out: List[Path] = []
     env = os.environ.get("WAF_PROTO_BIN")
     if env:
         out.append(Path(env))
-    tgt = os.environ.get("WAF_CARGO_TARGET") or "E:\\waf-target"
+    tgt = _default_target()
     for name in (BIN_NAME + ".exe", BIN_NAME):
         out.append(Path(tgt) / "release" / name)
         out.append(Path(tgt) / "debug" / name)
     for name in (BIN_NAME + ".exe", BIN_NAME):
         out.append(config.ROOT / "rust" / "target" / "release" / name)
+    # 旧机/旧盘构建缓存兜底（作者机器是 `E:\waf-target`）：放在最后，只有真实存在
+    # 时才命中；换盘/换机（无 E: 盘）自然跳过，不会把二进制钉死在某一个盘。
+    legacy = os.environ.get("WAF_LEGACY_CARGO_TARGET", r"E:\waf-target").strip()
+    if legacy:
+        for name in (BIN_NAME + ".exe", BIN_NAME):
+            out.append(Path(legacy) / "release" / name)
+            out.append(Path(legacy) / "debug" / name)
     return out
 
 
@@ -50,7 +73,7 @@ def proto_bin() -> Path:
     if b is None:
         raise FileNotFoundError(
             "找不到 Rust 判定二进制 waf-ai-proto（判定/校验权威实现）。"
-            "先构建：cd F:\\waf\\rust && build.bat build --release；"
+            f"先构建：cd {config.ROOT}\\rust && build.bat build --release；"
             "或用环境变量 WAF_PROTO_BIN 直接指向可执行文件。已探路径："
             + "; ".join(str(c) for c in _candidates())
         )

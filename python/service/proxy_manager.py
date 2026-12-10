@@ -100,6 +100,30 @@ def get_config() -> Dict[str, Any]:
     if "block_mode" not in saved:
         out["block_mode"] = "dry_run" if bool(out.get("score")) else "off"
     out["score"] = str(out.get("block_mode")) != "off"
+
+    # 产物/规则路径：DB 里存**相对 ROOT** 的串（换盘可移植）。这里把旧版本存下的
+    # 绝对路径（可能来自换了盘/换了机的旧仓库）收敛到当前 ROOT，并回写相对形式；
+    # 但对上层（build_argv/status/前端）仍返回绝对路径，接口语义不变。
+    for key, fallback in (("artifacts", config.ARTIFACTS),
+                          ("rules", config.RULES_AUTHORITATIVE)):
+        raw = out.get(key)
+        if key == "rules" and not str(raw or "").strip():
+            out[key] = ""          # 空 = 关闭规则通道
+            continue
+        resolved = _resolve_stored_path(raw, fallback)
+        out[key] = resolved
+        if key in saved:
+            canon = _as_root_path(key, resolved)
+            if canon != str(raw).strip():
+                try:
+                    db.execute(
+                        "INSERT OR REPLACE INTO app_settings"
+                        "(key, value, updated_at, actor) VALUES(?,?,?,?)",
+                        (f"proxy.{key}", json.dumps(canon), db.now_ms(),
+                         "system-migration"),
+                    )
+                except Exception:  # noqa: BLE001 - 迁移失败不能挡住读配置
+                    pass
     return out
 
 
@@ -139,6 +163,11 @@ def _as_addr(name: str, v: Any) -> str:
 
 
 def _as_root_path(name: str, v: Any, *, allow_empty: bool = False) -> str:
+    """校验项目内路径，返回**相对 ROOT 的 posix 串**（DB 持久化用，换盘可移植）。
+
+    绝对路径只要落在当前 ROOT 下也接受，统一收敛成相对串；越界（旧盘残留）直接
+    拒绝——真正把旧盘绝对路径重映射到新盘是 `get_config()` 读时的事。
+    """
     s = str(v).strip()
     if not s:
         if allow_empty:
@@ -149,10 +178,53 @@ def _as_root_path(name: str, v: Any, *, allow_empty: bool = False) -> str:
         p = config.ROOT / p
     try:
         p = p.resolve()
-        p.relative_to(config.ROOT.resolve())
+        rel = p.relative_to(config.ROOT.resolve())
     except (OSError, ValueError):
         raise ValueError(f"{name} 必须在项目目录 {config.ROOT} 下")
-    return str(p)
+    return rel.as_posix()
+
+
+def _resolve_stored_path(raw: Any, fallback: Path) -> str:
+    """把 DB 里存的路径解析成**当前 ROOT 下的绝对路径**。
+
+    兼容三类历史值：
+      * 相对路径（新格式）→ 拼当前 ROOT；
+      * 当前 ROOT 下的绝对路径（同机旧数据）→ 原样返回；
+      * 其他盘的绝对路径（换盘/换机遗留）→ 按**最长可存在后缀**重映射到当前 ROOT，
+        例如 `F:\\waf\\python\\artifacts\\rules_authoritative.json` 在新机器上会落到
+        `<ROOT>\\python\\artifacts\\rules_authoritative.json`；映射不了就退回默认值。
+    """
+    s = str(raw or "").strip()
+    if not s:
+        return str(fallback)
+    root = config.ROOT.resolve()
+    p = Path(s)
+    if p.is_absolute():
+        # 先看是不是就在当前 ROOT 下（同机旧数据，路径仍然有效）。
+        try:
+            rp = p.resolve()
+            rp.relative_to(root)
+            return str(rp)
+        except (OSError, ValueError):
+            pass
+        # 旧盘/旧仓库的绝对路径：用尾部最长、且在新 ROOT 下真实存在的后缀重映射。
+        parts = p.parts
+        for k in range(1, len(parts)):
+            cand = root.joinpath(*parts[k:])
+            try:
+                cand.resolve().relative_to(root)
+            except (OSError, ValueError):
+                continue
+            if cand.exists():
+                return str(cand)
+        return str(fallback)
+    # 相对路径：按当前 ROOT 重基；越界（含 ..）一律退回默认值。
+    cand = root / p
+    try:
+        cand.resolve().relative_to(root)
+    except (OSError, ValueError):
+        return str(fallback)
+    return str(cand)
 
 
 def _as_routes(name: str, v: Any) -> list[dict]:

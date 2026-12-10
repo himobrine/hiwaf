@@ -49,12 +49,24 @@ BODY_KEEP = 65536
 N_REQS = 7
 
 
+def _default_target() -> str:
+    """构建缓存目录默认值（与 build.bat / service.config 一致，不写死盘号）。"""
+    env = os.environ.get("WAF_CARGO_TARGET", "").strip()
+    if env:
+        return env
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    else:
+        base = os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "waf-cargo-target")
+
+
 def find_collector(explicit: str = None) -> str:
     """找 `waf-collector` 可执行文件。
 
-    build.bat 把 cargo 的 target 目录放在 `WAF_CARGO_TARGET`（默认 `E:\\waf-target`，
-    因为 F: 盘几乎满了、且要与 rust/ 共用缓存，避免 ort 编译两遍）。所以这里按
-    候选顺序查：显式参数 -> 环境变量 -> 默认共享目录 -> 两个 crate 自己的 target。
+    候选：显式参数 -> 环境变量（CARGO_TARGET_DIR/WAF_CARGO_TARGET）->
+    仓库 `bin/` -> 便携缓存（LOCALAPPDATA / ~/.cache）-> 两个 crate 自己的 target。
+    **不写死任何盘号**，换盘/换机后仍能命中 `WAF_CARGO_TARGET` 或仓库 `bin/`。
     """
     names = ["waf-collector.exe", "waf-collector"] if os.name == "nt" else ["waf-collector"]
     roots = []
@@ -63,14 +75,24 @@ def find_collector(explicit: str = None) -> str:
     for k in ("CARGO_TARGET_DIR", "WAF_CARGO_TARGET"):
         if os.environ.get(k):
             roots.append(os.environ[k])
-    roots += [r"E:\waf-target", os.path.join(ROOT, "target"),
+    roots += [os.path.join(ROOT, "bin"),
+              _default_target(),
+              os.path.join(ROOT, "target"),
               os.path.join(ROOT, "proxy", "target")]
+    # 旧机/旧盘构建缓存兜底（作者机器是 E:\waf-target）：放最后，无 E: 盘时自然跳过。
+    legacy = os.environ.get("WAF_LEGACY_CARGO_TARGET", r"E:\waf-target").strip()
+    if legacy:
+        roots.append(legacy)
     for r in roots:
         for n in names:
+            p = os.path.join(r, n)
+            if os.path.isfile(p):
+                return p
             p = os.path.join(r, "release", n)
             if os.path.isfile(p):
                 return p
-    return os.path.join(r"E:\waf-target", "release", names[0])
+    # 兜底：仓库 bin/（构建脚本会发布到这里）；不存在时调用方会给出构建提示。
+    return os.path.join(ROOT, "bin", names[0])
 
 
 # --------------------------------------------------------------------------- 假上游

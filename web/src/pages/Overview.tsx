@@ -529,7 +529,7 @@ export default function Overview() {
                 message="未读到采集器指标"
                 description={
                   <span className="mono">
-                    启动采集器时加 --stats-out F:\waf\traindata\proxy\collector-metrics.json
+                    启动采集器时加 --stats-out {'<项目根>'}\traindata\proxy\collector-metrics.json
                   </span>
                 }
               />

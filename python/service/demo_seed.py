@@ -5,7 +5,7 @@
       -> traindata/proxy/raw-*.jsonl（原始，无 label）
       -> service.ingest（pred 只进判定字段，不写 label）
 
-用法（在 F:\\waf\\python 下）：
+用法（在 <项目根>\python 下）：
     py -3.10 -m service.demo_seed
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ def main() -> int:
     collector = p8.find_collector()
     if not os.path.exists(collector):
         raise SystemExit(
-            f"找不到采集器：{collector}\n先 cd F:\\waf\\proxy && build.bat build --release"
+            f"找不到采集器：{collector}\n先 cd {config.ROOT}\\proxy && build.bat build --release"
         )
 
     proc = subprocess.Popen(

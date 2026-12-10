@@ -1,6 +1,6 @@
 """启动控制面 API。
 
-用法（在 F:\\waf\\python 下）：
+用法（在 <项目根>\python 下）：
     py -3.10 -m service.run
     py -3.10 -m service.run --port 8090 --reload
 """

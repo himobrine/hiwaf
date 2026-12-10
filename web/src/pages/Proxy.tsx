@@ -46,8 +46,8 @@ const GUIDE_REVERSE = `# 拓扑：客户端 -> 采集器（多端口） -> 多�
 # 一个采集器进程可以监听多个端口，每个端口映射一个上游。
 # 客户端 URL 不变的前提：WAF 占用原业务端口，真实后端挪到其他端口。
 
-# 1) 启动采集器（控制台「启动」或命令行）
-cd F:\\waf\\proxy
+# 1) 启动采集器（控制台「启动」或命令行；下面的路径相对项目根目录）
+cd <项目根>\proxy
 call build.bat run --release -- ^
   --route name=site-a,listen=0.0.0.0:80,upstream=127.0.0.1:8080,tls=0 ^
   --route name=site-b,listen=0.0.0.0:8081,upstream=127.0.0.1:8082,tls=0 ^
@@ -93,7 +93,7 @@ const GUIDE_TROUBLE = `端口被占用：改监听端口，或停掉占用端口
 命中条件但不拦：确认 block_mode=enforce，且采集器已重启（状态页会提示）。
 HTTPS 拿不到 body：监听侧不做 TLS 终止/CONNECT；在 nginx/Caddy 终止 TLS 后转 HTTP 给采集器。
 指标 stale：进程可能卡住或已退出；看日志尾部，必要时重启。
-找不到采集器：先 cd F:\\waf\\proxy && build.bat build --release。`
+找不到采集器：先 cd <项目根>\proxy && build.bat build --release。`
 
 export default function Proxy({ user }: { user: User }) {
   const isAdmin = user.role === 'admin'
@@ -622,15 +622,15 @@ export default function Proxy({ user }: { user: User }) {
                   </Form.Item>
                 </Col>
               </Row>
-              <Form.Item name="artifacts" label="模型产物目录">
-                <Input placeholder="F:\\waf\\python\\artifacts" />
+              <Form.Item name="artifacts" label="模型产物目录（相对项目根）">
+                <Input placeholder="python/artifacts" />
               </Form.Item>
               <Form.Item
                 name="rules"
                 label="规则集路径（留空 = 关闭规则通道）"
                 extra="保存后需重启；策略/规则热重载仍按上面的轮询周期工作。"
               >
-                <Input placeholder="F:\\waf\\python\\artifacts\\rules_authoritative.json" />
+                <Input placeholder="python/artifacts/rules_authoritative.json" />
               </Form.Item>
               {isAdmin ? (
                 <Button

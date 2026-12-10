@@ -213,7 +213,7 @@ def promote(doc: Dict[str, Any], *, actor: str, note: Optional[str] = None,
         "log": (pr.stdout or "")[-6000:] + "\n[export_testvec]\n" + (pe.stdout or "")[-3000:],
         "checklist": {
             "testvec": "export_testvec.py 已重跑（含逐样本规则证据 + 三通道融合动作）",
-            "rust_gate": r"必须重跑 F:\waf\rust\build.bat run --release，确认门禁全绿",
+            "rust_gate": r"必须重跑 <项目根>\rust\build.bat run --release，确认门禁全绿",
             "hot_reload": "采集器每 5s 轮询 policy + rules 的 sha1，校验通过才原子换；无需重启",
             "note": (f"规则命中 {bh}/{bn}（宽良性池）；标定池扣减 {fpr_same_pool:.5%}，"
                      f"监督目标 {tgt:.4%} -> {sup_after:.4%}，融合阻断 FPR 维持不变"),
