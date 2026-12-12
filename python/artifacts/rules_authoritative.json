@@ -8,14 +8,14 @@
  ],
  "min_weight_to_block": 1.0,
  "counts": {
-  "total": 99,
-  "block": 49,
-  "alert": 50,
+  "total": 135,
+  "block": 84,
+  "alert": 51,
   "mined": 21,
-  "custom": 78,
+  "custom": 44,
   "crs": 0,
   "wafjson": 66,
-  "proven": 85,
+  "proven": 65,
   "user_override": 14,
   "testing": 0,
   "breaker": 0,
@@ -26,7 +26,7 @@
    "keep": 7
   },
   "by_kind": {
-   "detector": 95,
+   "detector": 131,
    "guard": 4
   }
  },
@@ -28787,6 +28787,774 @@
     "action_requested": "block",
     "action_forced": "block",
     "note": "UA 作用域：AI 不看 UA（report3），UA 携带攻击改由规则确定性拦截"
+   }
+  },
+  {
+   "id": "sqli_union_referer",
+   "name": "sqli_union_referer",
+   "regex": "(?i)\\bunion\\b[\\s/*+%]{0,6}(all\\s+)?select\\b",
+   "scopes": [
+    "referer"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4: Referer 来源的 UNION 组合（含 /**/ 与大小写）"
+   }
+  },
+  {
+   "id": "sqli_bare_quote_probe",
+   "name": "sqli_bare_quote_probe",
+   "regex": "(?i)\\b\\d+'\\s*(?:[&\\n;]|$)",
+   "scopes": [
+    "query",
+    "body",
+    "cookie"
+   ],
+   "severity": "medium",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4: 数值后裸单引号（报错泄漏探针）；误报需随回归验证"
+   }
+  },
+  {
+   "id": "sqli_cookie_tautology",
+   "name": "sqli_cookie_tautology",
+   "regex": "(?i)\\b(or|and)\\b\\s*['\\\"]?\\w+['\\\"]?\\s*=",
+   "scopes": [
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_cookie_union",
+   "name": "sqli_cookie_union",
+   "regex": "(?i)\\bunion\\b[\\s/*+%]{0,6}(all\\s+)?select\\b",
+   "scopes": [
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_cookie_comment",
+   "name": "sqli_cookie_comment",
+   "regex": "(?i)(--[ ]|#|/\\*)",
+   "scopes": [
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_cookie_dblpipe",
+   "name": "sqli_cookie_dblpipe",
+   "regex": "(?i)\\|\\|",
+   "scopes": [
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_headers_tautology",
+   "name": "sqli_headers_tautology",
+   "regex": "(?i)\\b(or|and)\\b\\s*['\\\"]?\\w+['\\\"]?\\s*=",
+   "scopes": [
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_headers_union",
+   "name": "sqli_headers_union",
+   "regex": "(?i)\\bunion\\b[\\s/*+%]{0,6}(all\\s+)?select\\b",
+   "scopes": [
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_headers_comment",
+   "name": "sqli_headers_comment",
+   "regex": "(?i)(--[ ]|#|/\\*)",
+   "scopes": [
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_headers_dblpipe",
+   "name": "sqli_headers_dblpipe",
+   "regex": "(?i)\\|\\|",
+   "scopes": [
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "sqli_headers_like_re",
+   "name": "sqli_headers_like_re",
+   "regex": "(?i)\\b(like|rlike|regexp)\\b\\s*['\\\"]",
+   "scopes": [
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report4 回归护栏：Cookie/Headers 经典攻击类走规则，防模型漂移"
+   }
+  },
+  {
+   "id": "cmd_sep_known",
+   "name": "cmd_sep_known",
+   "regex": "(?i)(?:%26|&)[ ]*(whoami|ipconfig|net|type|echo|ver|dir|cd|del|copy|move|set|tasklist|systeminfo|powershell|cmd|calc|reg|sc|wmic|taskkill|shutdown|nc|ncat|time|date)(?:[ &.\\\\/\\\"]|$|%[a-z]+%)",
+   "scopes": [
+    "full"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report5: 单 & 是 DOS 命令分隔符；屏蔽常规 a=1&b=2 误伤"
+   }
+  },
+  {
+   "id": "cmd_sep_amp_param",
+   "name": "cmd_sep_amp_param",
+   "regex": "(?i)(?:%26|&|;|\\|)[ ]*(?:[a-z]:\\\\|\\\\windows\\\\|\\\\system32\\\\|%[a-z_]+%)",
+   "scopes": [
+    "full"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report5: 单 & 是 DOS 命令分隔符；屏蔽常规 a=1&b=2 误伤"
+   }
+  },
+  {
+   "id": "upload_webshell_rce",
+   "name": "upload_webshell_rce",
+   "regex": "(?i)<\\?(php|=)?[\\s\\S]{0,300}?\\b(system|exec|shell_exec|passthru|popen|proc_open|assert|eval|create_function)\\b\\s*\\(",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report6: multipart 上传——文件内容/webShell/扩展名(尾点大小写)/base64 混淆"
+   }
+  },
+  {
+   "id": "upload_ext_php",
+   "name": "upload_ext_php",
+   "regex": "(?i)filename=\"[^\"]*?\\.(ph[p3][37]?|phtml|pht)([ .]*|\")",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report6: multipart 上传——文件内容/webShell/扩展名(尾点大小写)/base64 混淆"
+   }
+  },
+  {
+   "id": "upload_b64_php_tag",
+   "name": "upload_b64_php_tag",
+   "regex": "(?i)PD9waHA[=\\s]?",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report6: multipart 上传——文件内容/webShell/扩展名(尾点大小写)/base64 混淆"
+   }
+  },
+  {
+   "id": "upload_php_obfuscated",
+   "name": "upload_php_obfuscated",
+   "regex": "(?i)(php://filter[^\\s]*base64|base64_decode\\s*\\(|eval\\s*\\(\\s*base64|\\\\x[0-9a-f]{2}<?php)",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report6: multipart 上传——文件内容/webShell/扩展名(尾点大小写)/base64 混淆"
+   }
+  },
+  {
+   "id": "upload_config_file",
+   "name": "upload_config_file",
+   "regex": "(?i)filename=\"[^\"]*?(\\.htaccess|\\.htpasswd|\\.user\\.ini|web\\.config)([ .]*|\"|[;])",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report7: .htaccess/配置上传、AddType 图片马、上传内容脚本标签"
+   }
+  },
+  {
+   "id": "upload_htaccess_addtype",
+   "name": "upload_htaccess_addtype",
+   "regex": "(?i)AddType\\s+application/x-httpd-php",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report7: .htaccess/配置上传、AddType 图片马、上传内容脚本标签"
+   }
+  },
+  {
+   "id": "upload_content_script",
+   "name": "upload_content_script",
+   "regex": "(?i)<\\?(php|=)|<%|\\bzscript\\b|<script",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report7: .htaccess/配置上传、AddType 图片马、上传内容脚本标签"
+   }
+  },
+  {
+   "id": "upload_multi_fileparts",
+   "name": "upload_multi_fileparts",
+   "regex": "(?i)(?:filename=\"[^\"]*\")[\\s\\S]{0,300}?(?:filename=\"[^\"]*\")",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report8: 双 uploaded 字段、FI 反斜杠路径、命令关键字(编码/^转义)"
+   }
+  },
+  {
+   "id": "trav_file_param",
+   "name": "trav_file_param",
+   "regex": "(?i)[?&](page|file|include|inc|src|template|view|load|path|dir)=[^&#]*(\\\\|\\\\.{2,})",
+   "scopes": [
+    "full"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report8: 双 uploaded 字段、FI 反斜杠路径、命令关键字(编码/^转义)"
+   }
+  },
+  {
+   "id": "cmd_value_known",
+   "name": "cmd_value_known",
+   "regex": "(?i)[?&]c=[^&#]*(whoami|ipconfig|hostname|net|systeminfo|tasklist|ver|type|dir|echo|set|powershell)\\b",
+   "scopes": [
+    "full"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report8: 双 uploaded 字段、FI 反斜杠路径、命令关键字(编码/^转义)"
+   }
+  },
+  {
+   "id": "cmd_caret_escape",
+   "name": "cmd_caret_escape",
+   "regex": "(?i)[?&]c=[^&#]*(\\\\^[a-z]|\\^[a-z])",
+   "scopes": [
+    "full"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report8: 双 uploaded 字段、FI 反斜杠路径、命令关键字(编码/^转义)"
+   }
+  },
+  {
+   "id": "sqli_nonascii_quote",
+   "name": "sqli_nonascii_quote",
+   "regex": "[=&][^&=]{0,200}?\\u{FFFD}'",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report9: %bf%27/%df%27/%c0%27 非法多字节+引号绕过（解码后为 U+FFFD+引号）"
+   }
+  },
+  {
+   "id": "xss_dom_write_sink",
+   "name": "xss_dom_write_sink",
+   "regex": "(?i)\\b(?:document\\s*\\.\\s*(?:write|writeln)|(?:innerHTML|outerHTML|insertAdjacentHTML))\\s*\\(",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "xss_dom_location_fn",
+   "name": "xss_dom_location_fn",
+   "regex": "(?i)\\b(?:window\\s*\\.\\s*)?location\\s*\\.\\s*(?:href|assign|replace|hash|search)\\s*=\\s*(?:javascript:|`|data:)",
+   "scopes": [
+    "query",
+    "body",
+    "headers",
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "xss_dom_document_cookie",
+   "name": "xss_dom_document_cookie",
+   "regex": "(?i)\\bdocument\\s*\\.\\s*cookie\\b(?:[^a-z0-9_]|$)",
+   "scopes": [
+    "query",
+    "body",
+    "headers",
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "xss_dom_eval_sink",
+   "name": "xss_dom_eval_sink",
+   "regex": "(?i)\\b(?:eval|new\\s+Function|setTimeout|setInterval)\\s*\\(\\s*(?:\\x22|\\x27)?\\s*(?:atob|document|window\\.)?",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "xss_dom_attr_inject",
+   "name": "xss_dom_attr_inject",
+   "regex": "(?i)(?:\\x27|\\x22)\\s*on(?:error|load|click|mouseover|focus|blur|submit|change)\\s*=?\\s*\\x22?[a-z]{3,}",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "high",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "path_sensitive_probe",
+   "name": "path_sensitive_probe",
+   "regex": "(?i)/(?:\\.htpasswd|\\.htaccess|\\.env\\b|\\.git/config|\\.git/HEAD|\\.svn/entries|aws\\.yml|config\\.yml|web\\.config|boot\\.ini)",
+   "scopes": [
+    "path"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "path_webshell",
+   "name": "path_webshell",
+   "regex": "(?i)(?:\\.php\\b[^.]{0,40}?(?:cmd|shell|cmd1|pass|c99|r57|b374k|wso)|(?:c99|r57|b374k|wso|phpspy|cmd1)[^a-z0-9]*\\.(?:php|phtml|php5|php7)\\b)",
+   "scopes": [
+    "path"
+   ],
+   "severity": "high",
+   "weight": 1.0,
+   "action": "alert",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "xss_ua_markup",
+   "name": "xss_ua_markup",
+   "regex": "(?i)<\\s*(?:script|img|svg|iframe)[\\s>]|on(?:error|load|click|mouseover|focus)\\s*=|\\bjavascript\\s*:",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "xss_ua_dom_sink",
+   "name": "xss_ua_dom_sink",
+   "regex": "(?i)document\\s*\\.\\s*(?:write|cookie|location)|(?:innerHTML|outerHTML)\\s*=",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "cmd_ua_shell",
+   "name": "cmd_ua_shell",
+   "regex": "(?i)(?:;|\\||&&|\\$\\(|`)[ ]*(?:whoami|wget|curl|bash|sh|cmd\\.exe|powershell|nc\\b|/bin/sh)",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "path_ua_traversal",
+   "name": "path_ua_traversal",
+   "regex": "(?i)(?:\\.\\.%2f|\\.\\./|\\.\\.\\\\\\\\|/etc/passwd|/proc/self|boot\\.ini)",
+   "scopes": [
+    "ua"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
    }
   }
  ]

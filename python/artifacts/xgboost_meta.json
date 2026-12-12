@@ -95,7 +95,23 @@
     "hdr_like_regexp_r",
     "hdr_strong_word_r",
     "hdr_special_r",
-    "hdr_log_len"
+    "hdr_log_len",
+    "dom_write_flag",
+    "dom_location_fn_flag",
+    "dom_cookie_r",
+    "dom_eval_fn_flag",
+    "dom_attr_event_r",
+    "dom_uri_js_r",
+    "dom_sink_mix_flag",
+    "dom_frag_marker_flag",
+    "path_sens_suffix_flag",
+    "path_entropy",
+    "path_seg_avg",
+    "path_deep_flag",
+    "path_backslash_flag",
+    "path_encoded_dot_r",
+    "path_ext_susp_flag",
+    "path_digit_run_flag"
   ],
   "labels": {
     "0": "normal",
@@ -104,20 +120,20 @@
     "3": "cmdi",
     "4": "traversal"
   },
-  "features_version": "v3",
-  "base_trees": 1200,
-  "total_trees": 1600,
-  "parent_model": "xgb_model.json",
-  "inherit_mode": "warm_start",
+  "features_version": "v4",
+  "base_trees": 0,
+  "total_trees": 400,
+  "parent_model": null,
+  "inherit_mode": "full",
   "training_recipe": {
     "n_estimators": 400,
     "max_depth": 8,
     "lr": 0.1,
     "early_stopping_rounds": 0,
     "best_iteration": -1,
-    "base_trees": 1200,
-    "total_trees": 1600,
-    "inherit_mode": "warm_start",
+    "base_trees": 0,
+    "total_trees": 400,
+    "inherit_mode": "full",
     "class_weight": "balanced (inverse frequency)",
     "hard_neg": "waf2026",
     "hard_neg_added": 12000,
@@ -135,7 +151,7 @@
     "es_metric": null,
     "valid_frac": 0.0,
     "n_valid": 16590,
-    "n_train": 292651,
+    "n_train": 300215,
     "dataset": "traindata 2026-11：combined_final_dataset_augmented.xlsx（事务级） + WAF Data v2 正常 + OWASP ModSecurity 在野攻击 + WAF-Payload-Collection + FUR-API 良性 + SQLiV5 + WAF-A-MoLE + wafrift + waffled",
     "upload_mode": null,
     "upload_datasets": null,
@@ -152,14 +168,14 @@
     "calibration_pool": "parquet WAF Data v2 正常流量留出桶（12,000 条，与训练桶按请求 sha1 互斥）",
     "n_pool": 12000,
     "thresholds": {
-      "0.001": 0.34619128704071045,
-      "0.01": 0.0005025045247748494,
-      "0.03": 5.7823723182082176e-05
+      "0.001": 0.3332538604736328,
+      "0.01": 0.0013270389754325151,
+      "0.03": 0.0001628398895263672
     },
     "actual_fpr": {
       "0.001": 0.001,
       "0.01": 0.01,
-      "0.03": 0.03
+      "0.03": 0.030666666666666665
     },
     "recommended": "0.01",
     "authoritative_source": "artifacts/decision_policy.json（由 thresholds.py 生成；本字段仅为训练记录）",
@@ -168,117 +184,117 @@
   "metrics": {
     "test": {
       "n": 9352,
-      "accuracy": 0.9909110350727117,
-      "auc_binary": 0.9989105173363426,
+      "accuracy": 0.9911248930710008,
+      "auc_binary": 0.9990361235373931,
       "per_class": {
         "normal": {
           "n": 162,
-          "precision": 0.8138297872340425,
-          "recall": 0.9444444444444444,
-          "f1": 0.8742857142857142
+          "precision": 0.8333333333333334,
+          "recall": 0.9259259259259259,
+          "f1": 0.8771929824561403
         },
         "sqli": {
           "n": 2785,
-          "precision": 0.9985580389329488,
-          "recall": 0.9946140035906643,
-          "f1": 0.9965821190861667
+          "precision": 0.9974811083123426,
+          "recall": 0.9953321364452423,
+          "f1": 0.9964054636951835
         },
         "xss": {
           "n": 3315,
-          "precision": 0.9969861362266426,
-          "recall": 0.9978883861236802,
-          "f1": 0.9974370571385497
+          "precision": 0.9975867269984917,
+          "recall": 0.9975867269984917,
+          "f1": 0.9975867269984917
         },
         "cmdi": {
           "n": 517,
-          "precision": 0.946969696969697,
-          "recall": 0.9671179883945842,
-          "f1": 0.9569377990430623
+          "precision": 0.9485714285714286,
+          "recall": 0.9632495164410058,
+          "f1": 0.9558541266794626
         },
         "traversal": {
           "n": 2573,
-          "precision": 0.9968553459119497,
-          "recall": 0.9856198989506413,
-          "f1": 0.9912057846394372
+          "precision": 0.9956913435174305,
+          "recall": 0.9879518072289156,
+          "f1": 0.9918064767850175
         }
       },
       "budgets": {
         "0.001": {
-          "detect": 0.9732317736670294,
+          "detect": 0.9856365614798694,
           "fpr": 0.006172839506172839
         },
         "0.01": {
-          "detect": 0.9857453754080522,
+          "detect": 0.9907508161044614,
           "fpr": 0.012345679012345678
         },
         "0.03": {
-          "detect": 0.9948857453754081,
+          "detect": 0.9933623503808487,
           "fpr": 0.030864197530864196
         },
         "0.05": {
-          "detect": 0.9956474428726877,
+          "detect": 0.9951033732317737,
           "fpr": 0.05555555555555555
         }
       }
     },
     "lexical": {
       "n": 16590,
-      "accuracy": 0.9915009041591321,
-      "auc_binary": 0.9998935241041494,
+      "accuracy": 0.9921639541892706,
+      "auc_binary": 0.9998516179778738,
       "per_class": {
         "normal": {
           "n": 2973,
-          "precision": 0.989159891598916,
-          "recall": 0.9821728893373697,
-          "f1": 0.9856540084388186
+          "precision": 0.9925195511730703,
+          "recall": 0.9818365287588294,
+          "f1": 0.9871491376394994
         },
         "sqli": {
           "n": 7117,
-          "precision": 0.9976079921204446,
-          "recall": 0.9962062666854011,
-          "f1": 0.9969066366704162
+          "precision": 0.9976096737907761,
+          "recall": 0.9969088098918083,
+          "f1": 0.997259118701244
         },
         "xss": {
           "n": 3398,
-          "precision": 0.9961798413164854,
-          "recall": 0.9976456739258387,
-          "f1": 0.9969122187913542
+          "precision": 0.9976449808654695,
+          "recall": 0.9973513831665686,
+          "f1": 0.9974981604120676
         },
         "cmdi": {
           "n": 567,
-          "precision": 0.8850574712643678,
-          "recall": 0.9506172839506173,
-          "f1": 0.9166666666666666
+          "precision": 0.8794788273615635,
+          "recall": 0.9523809523809523,
+          "f1": 0.9144792548687553
         },
         "traversal": {
           "n": 2535,
-          "precision": 0.9964271536323938,
-          "recall": 0.9901380670611439,
-          "f1": 0.9932726553225166
+          "precision": 0.996437054631829,
+          "recall": 0.9928994082840237,
+          "f1": 0.9946650859513931
         }
       },
       "budgets": {
         "0.001": {
-          "detect": 0.9894984210912829,
+          "detect": 0.9910406110009546,
           "fpr": 0.0010090817356205853
         },
         "0.01": {
-          "detect": 0.9965484321069251,
+          "detect": 0.9923624880663876,
           "fpr": 0.010090817356205853
         },
         "0.03": {
-          "detect": 0.9996328119262686,
+          "detect": 0.999706249541015,
           "fpr": 0.030272452068617558
         },
         "0.05": {
-          "detect": 0.9998531247705075,
+          "detect": 1.0,
           "fpr": 0.05011772620248907
         }
       }
     },
-    "n_trees": 8000,
-    "n_nodes": 326388,
-    "train_seconds": 59.21
+    "n_trees": 2000,
+    "n_nodes": 157996,
+    "train_seconds": 50.0
   },
   "model": "model.onnx"
 }
