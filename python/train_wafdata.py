@@ -114,7 +114,7 @@ def describe(rows, title):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="新 traindata 监督训练（warm start 现役）")
-    ap.add_argument("--features", choices=["v2", "v3", "v4"], default="v3")
+    ap.add_argument("--features", choices=["v2", "v3", "v4", "v5", "v6"], default="v3")
     ap.add_argument("--rounds", type=int, default=400)
     ap.add_argument("--depth", type=int, default=8)
     ap.add_argument("--lr", type=float, default=0.1)

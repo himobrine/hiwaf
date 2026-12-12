@@ -10,12 +10,14 @@ JSON 后：
     并在启动期断言 `len(names) == FEATURE_DIM`（错位即失败，**不会静默算歪**）；
   * 前端只读这一份，不再自己写死字段名。
 
-版本：默认 **v3**（96 维，现役数据面）；`--v4` 输出 **feature_names_v4.json**（112 维，
-新代际 staging/门禁用）。两文件并存，互不覆盖。
+版本：默认 **v3**（96 维，现役数据面）；`--v4` 输出 112 维，`--v5` 输出 120 维，
+`--v6` 输出 **128 维**（opaque token 上下文）。
 
 用法：
     py -3.10 export_feature_names.py            # -> feature_names_v3.json（现役）
-    py -3.10 export_feature_names.py --v4       # -> feature_names_v4.json（新代际）
+    py -3.10 export_feature_names.py --v4       # -> feature_names_v4.json
+    py -3.10 export_feature_names.py --v5       # -> feature_names_v5.json
+    py -3.10 export_feature_names.py --v6       # -> feature_names_v6.json
 """
 from __future__ import annotations
 
@@ -31,13 +33,18 @@ ART = os.path.join(HERE, "artifacts")
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--v4", action="store_true", help="导出 112 维 feature_names_v4.json")
+    ap.add_argument("--v5", action="store_true", help="导出 120 维 feature_names_v5.json")
+    ap.add_argument("--v6", action="store_true", help="导出 128 维 feature_names_v6.json")
     args = ap.parse_args()
+    if sum([args.v4, args.v5, args.v6]) > 1:
+        raise SystemExit("--v4 / --v5 / --v6 只能三选一")
     sys.path.insert(0, HERE)
     from features import FeatureExtractor  # noqa: E402
 
-    version = "v4" if args.v4 else "v3"
+    version = ("v6" if args.v6 else "v5" if args.v5
+               else "v4" if args.v4 else "v3")
     out = os.path.join(ART, f"feature_names_{version}.json")
-    expect_dim = 112 if args.v4 else 96
+    expect_dim = {"v6": 128, "v5": 120, "v4": 112, "v3": 96}[version]
 
     fx = FeatureExtractor(version=version)
     names = list(fx.names)

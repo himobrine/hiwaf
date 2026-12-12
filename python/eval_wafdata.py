@@ -200,7 +200,9 @@ def main() -> None:
 
 
     for name, path in models.items():
-        ver = "v3" if onnx_input_dim(path) == 96 else "v2"
+        _dim = onnx_input_dim(path)
+        ver = ("v6" if _dim == 128 else "v5" if _dim == 120 else "v4" if _dim == 112
+               else "v3" if _dim == 96 else "v2")
         print(f"\n=== {name}  (features {ver}) ===")
         sess = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
         t0 = time.time()

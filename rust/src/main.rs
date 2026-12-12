@@ -268,8 +268,12 @@ fn main() -> Result<()> {
     println!("[proto] models loaded (xgb + lean iforest)");
 
     // ---- 1) Rust 特征重算 vs Python ----
-    // 按 testvec 声明的维度选特征版本（96=v3 现役 / 112=v4 新代际）。
-    let extract_fn: fn(&features::Request) -> Vec<f32> = if d >= features::FEATURE_DIM_V4 {
+    // 按 testvec 声明的维度选特征版本（96=v3 / 112=v4 / 120=v5 / 128=v6）。
+    let extract_fn: fn(&features::Request) -> Vec<f32> = if d >= features::FEATURE_DIM_V6 {
+        features::extract_v6
+    } else if d >= features::FEATURE_DIM_V5 {
+        features::extract_v5
+    } else if d >= features::FEATURE_DIM_V4 {
         features::extract_v4
     } else {
         features::extract

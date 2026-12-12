@@ -27,6 +27,12 @@ v2 相对 v1 的修复，对应 `REALDATA_EVALUATION.md` §4 定位出的根因�
   dom_eval_fn_flag / dom_attr_event_r / dom_uri_js_r / dom_sink_mix_flag / dom_frag_marker_flag
   J 组路径形态 8 —— path_sens_suffix_flag / path_entropy / path_seg_avg / path_deep_flag /
   path_backslash_flag / path_encoded_dot_r / path_ext_susp_flag / path_digit_run_flag
+  v5 追加（report12 修复，仅追加不改位；`FeatureExtractor(version="v5")`）：
+  K 组脚本源/上传目录 8 —— src_param_url_flag / src_param_script_ext_flag /
+  src_param_writable_dir_flag / src_param_same_origin_flag / src_param_js_scheme_flag /
+  src_param_url_r / script_sink_flag / script_sink_r
+  （K 组在 URL 解码后文本上计算；Python 用 urllib.parse.unquote_plus，
+  与 Rust `decode::unquote_plus` 逐字节等价。）
 """
 from __future__ import annotations
 
@@ -34,6 +40,7 @@ import math
 import re
 from collections import Counter
 from typing import Dict, List, Tuple
+from urllib.parse import unquote_plus
 
 METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"]
 
@@ -197,6 +204,20 @@ J_V4_NAMES = [
     "path_deep_flag", "path_backslash_flag", "path_encoded_dot_r",
     "path_ext_susp_flag", "path_digit_run_flag",
 ]
+# v5 追加 K 组（report12：脚本源 include / 可写目录 / 脚本 sink）——仅追加不改位。
+K_V5_NAMES = [
+    "src_param_url_flag", "src_param_script_ext_flag",
+    "src_param_writable_dir_flag", "src_param_same_origin_flag",
+    "src_param_js_scheme_flag", "src_param_url_r",
+    "script_sink_flag", "script_sink_r",
+]
+# v6 追加 L 组（正常 opaque token 误拦：hex/UUID/JWT/base64 上下文）——仅追加不改位。
+V6_NAMES = [
+    "opaque_token_param_flag", "opaque_token_value_flag",
+    "hex_token_value_flag", "jwt_value_flag",
+    "opaque_token_only_flag", "attack_signal_excl_token_flag",
+    "token_with_sqli_flag", "token_with_xss_cmd_trav_flag",
+]
 
 # 形如 `'a'=` 的「引号字面量 + 比较符」（捕捉 `'a'='a` / `'x'<` 式字符串比较）
 LITERAL_CMP_RE = re.compile(r"['\"][A-Za-z0-9_]{1,64}['\"]\s*[<>!=]{1,2}")
@@ -260,14 +281,161 @@ PATH_ENC_DOT_RE = re.compile(r"%2e|%252e|%2f|%252f|%5c|%5c%5c", re.IGNORECASE)
 PATH_SUSP_EXT = (".bak", ".old", ".sql", ".zip", ".tar", ".gz", ".inc",
                  ".phps", ".swp", ".orig", ".dist", ".log")
 
+# ---------------------------------------------------------------------------
+# v5 K 组：脚本源（include/src/url...）与可写目录（report12）
+# 在 unquote_plus(raw_all) 后的文本上匹配；Rust 侧用同一组正则 + 同一解码实现。
+# ---------------------------------------------------------------------------
+# 参数值像 URL（绝对/协议相对）
+SRC_URL_RE = re.compile(r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=(?:(?:https?|ftp):)?//")
+# 参数值以脚本扩展名结尾（\b 避免 .json/.jpg 误命中）
+SRC_SCRIPT_EXT_RE = re.compile(
+    r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=[^\s&]*\.(?:js|mjs|jsx)\b")
+# 参数值落在可写/上传目录
+SRC_WRITABLE_DIR_RE = re.compile(
+    r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=[^\s&]*"
+    r"/(?:uploads?|uploaded|hackable(?:/uploads?)?|userfiles?|attachments?|tmp|temp|files?)/")
+# 同源形态：相对路径 / ../ / 协议相对 // / localhost 或内网 IP
+SRC_SAME_ORIGIN_RE = re.compile(
+    r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=(?:/|\.\./|//|"
+    r"(?:https?|ftp)://(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.))")
+# javascript:/data:/vbscript: 型参数值
+SRC_JS_SCHEME_RE = re.compile(
+    r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=(?:javascript|data|vbscript)\s*:")
+# 脚本 sink（服务器可见的 query/body；上传内容由规则 upload 作用域兜底）
+SCRIPT_SINK_RE = re.compile(
+    r"(?i)document\s*\.\s*(?:title|cookie|domain|write|writeln|location)"
+    r"|window\s*\["
+    r"|(?:location|top|self|parent)\s*="
+    r"|(?:fetch|sendBeacon|XMLHttpRequest|eval|atob)\s*\(")
+
+# ---------------------------------------------------------------------------
+# v6 L 组：正常 opaque token（hex/UUID/JWT/base64/长数字 ID）上下文
+#
+# 目标不是“看到 token 就放行”，而是给模型两个明确信号：
+#   ① 这是 token 参数 / 不透明值（良性上下文）；
+#   ② token 之外的文本是否仍有攻击信号（攻击上下文）。
+# token 原文不遮蔽；只在计算 attack_signal_excl_token 时把 token 值替换为 TOKEN。
+# ---------------------------------------------------------------------------
+TOKEN_PARAM_NAMES = frozenset({
+    "token", "access_token", "refresh_token", "id_token", "csrf", "_token",
+    "authenticity_token", "hash", "nonce", "sig", "signature", "hmac",
+    "digest", "etag", "sha", "sha1", "sha256", "checksum", "state", "code",
+    "key", "api_key", "apikey", "client_secret", "request_id", "trace_id",
+    "correlation_id", "session", "sid", "auth", "ticket", "otp", "captcha",
+    "challenge", "verifier", "saml_request", "relay_state", "traceparent",
+    "x_amz_signature", "x_amz_credential", "x_amz_security_token",
+    "phpsessid", "jsessionid", "sessionid", "sessid", "connect_sid",
+})
+TOKEN_PARAM_SUFFIXES = (
+    "_token", "_csrf", "_hash", "_nonce", "_sig", "_signature", "_hmac",
+    "_digest", "_etag", "_checksum", "_secret", "_key", "_ticket",
+    "_verifier", "_challenge", "_credential",
+)
+HEX_TOKEN_RE = re.compile(r"^[0-9a-fA-F]{32,64}$")
+UUID_TOKEN_RE = re.compile(
+    r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+JWT_TOKEN_RE = re.compile(
+    r"^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
+B64_TOKEN_RE = re.compile(r"^[A-Za-z0-9+/=_-]{20,}$")
+LONG_ID_RE = re.compile(r"^[0-9]{12,20}$")
+
+
+def _norm_param_name(name: str) -> str:
+    return name.strip().lower().replace("-", "_")
+
+
+def _is_tokenish_param(name: str) -> bool:
+    n = _norm_param_name(name)
+    if not n:
+        return False
+    return n in TOKEN_PARAM_NAMES or any(n.endswith(s) for s in TOKEN_PARAM_SUFFIXES)
+
+
+def _is_opaque_value(value: str, tokenish: bool) -> bool:
+    v = value.strip().strip("\"'")
+    if not v:
+        return False
+    if HEX_TOKEN_RE.match(v) or UUID_TOKEN_RE.match(v) or JWT_TOKEN_RE.match(v):
+        return True
+    if tokenish and (B64_TOKEN_RE.match(v) or LONG_ID_RE.match(v)):
+        return True
+    return False
+
+
+def _param_pairs(text: str) -> List[Tuple[str, str]]:
+    out: List[Tuple[str, str]] = []
+    for part in re.split(r"[&\n]", text or ""):
+        if not part:
+            continue
+        if "=" in part:
+            k, v = part.split("=", 1)
+        else:
+            k, v = part, ""
+        out.append((k, v))
+    return out
+
+
+def _v6_token_features(dec: str, path: str) -> Dict[str, float]:
+    """L 组：在 unquote_plus(raw_all) 上计算，Rust 侧同一算法。"""
+    url_part, _, body_part = dec.partition(" ")
+    path_part, _, query_part = url_part.partition("?")
+    if not path_part:
+        path_part = path
+
+    pairs = _param_pairs(query_part) + _param_pairs(body_part)
+    tokenish_present = False
+    opaque_value = False
+    hex_value = False
+    jwt_value = False
+    excl_pieces: List[str] = []
+    for k, v in pairs:
+        tok_name = _is_tokenish_param(k)
+        op = _is_opaque_value(v, tok_name)
+        if op:
+            opaque_value = True
+            if tok_name:
+                tokenish_present = True
+            if HEX_TOKEN_RE.match(v.strip().strip("\"'")):
+                hex_value = True
+            if JWT_TOKEN_RE.match(v.strip().strip("\"'")):
+                jwt_value = True
+        # token 值不参与“token 外攻击信号”的统计
+        excl_pieces.append(f"{k}={'TOKEN' if op else v}")
+
+    # query/body 分开重建（保持 path?query body 的形态）
+    nq = len(_param_pairs(query_part))
+    q_excl = "&".join(excl_pieces[:nq])
+    b_excl = "&".join(excl_pieces[nq:])
+    # 只看 query/body 的 token 外文本；path 本身由 J 组/路径规则负责，
+    # 不能因为接口名含 `javascript`（DVWA JS 模块）就误判为攻击上下文。
+    excl = f"{q_excl} {b_excl}"
+    excl_low = excl.lower()
+    tok = Counter(_TOKEN_RE.findall(excl_low))
+    sql_s, _ = _cat_hits(excl_low, tok, SQL_STRONG_WORDS, [], SQL_STRONG_SYMS, [])
+    xss_s, _ = _cat_hits(excl_low, tok, XSS_STRONG_WORDS, [], XSS_STRONG_SYMS, [])
+    cmd_s, _ = _cat_hits(excl_low, tok, CMD_STRONG_WORDS, [], CMD_STRONG_SYMS, [])
+    trv_s, _ = _cat_hits(excl_low, tok, TRAV_STRONG_WORDS, [], TRAV_STRONG_SYMS, [])
+    attack = (sql_s + xss_s + cmd_s + trv_s) > 0
+    return {
+        "opaque_token_param_flag": float(tokenish_present),
+        "opaque_token_value_flag": float(opaque_value),
+        "hex_token_value_flag": float(hex_value),
+        "jwt_value_flag": float(jwt_value),
+        "opaque_token_only_flag": float(tokenish_present and not attack),
+        "attack_signal_excl_token_flag": float(attack),
+        "token_with_sqli_flag": float(tokenish_present and sql_s > 0),
+        "token_with_xss_cmd_trav_flag": float(
+            tokenish_present and (xss_s > 0 or cmd_s > 0 or trv_s > 0)),
+    }
+
 
 class FeatureExtractor:
     """抽取结构化特征（v2：80 维；v3：96 维 = v2 + G + H；v4：112 维 = v3 + I + J）。"""
 
     def __init__(self, version: str = "v3", include_ngram: bool = False,
                  ngram_dim: int = 128):
-        if version not in ("v2", "v3", "v4"):
-            raise ValueError(f"未知特征版本 {version!r}（支持 v2 / v3 / v4）")
+        if version not in ("v2", "v3", "v4", "v5", "v6"):
+            raise ValueError(f"未知特征版本 {version!r}（支持 v2 / v3 / v4 / v5 / v6）")
         self.version = version
         self.include_ngram = include_ngram
         self.ngram_dim = ngram_dim
@@ -299,12 +467,16 @@ class FeatureExtractor:
             "hex_escape", "val_len_avg", "val_len_max", "val_special_r",
         ]
         base += [f"{name}_r" for _, name in SPECIAL_CHARS]
-        if version in ("v3", "v4"):
+        if version in ("v3", "v4", "v5", "v6"):
             base += G_V3_NAMES
             base += H_V3_NAMES
-        if version == "v4":
+        if version in ("v4", "v5", "v6"):
             base += I_V4_NAMES
             base += J_V4_NAMES
+        if version in ("v5", "v6"):
+            base += K_V5_NAMES
+        if version == "v6":
+            base += V6_NAMES
         return base
 
     # ------------------------------------------------------------------
@@ -418,7 +590,7 @@ class FeatureExtractor:
             f[f"{name}_r"] = raw_all.count(ch) / total
 
         # G 参数值域结构（v3/v4；对 `||`/字符串比较/LIKE/REGEXP/布尔算术式绕过的专用信号）
-        if self.version in ("v3", "v4"):
+        if self.version in ("v3", "v4", "v5", "v6"):
             val_quote_odd = any(v.count("'") % 2 == 1 for v in vals)
             val_alt_or = any(("||" in v) or ("&&" in v) for v in vals)
             lit_cmp = sum(len(LITERAL_CMP_RE.findall(v)) for v in vals)
@@ -476,7 +648,7 @@ class FeatureExtractor:
 
         # I 组 DOM-sink（v4；服务器可见的 DOM XSS 投递面，report10）
         # J 组 路径形态（v4；路径级判别力，待办清单 ⑤）
-        if self.version == "v4":
+        if self.version in ("v4", "v5", "v6"):
             # ---- I 组 ----
             dom_low = " ".join(vals).lower() + " " + low_all
             dom_write = sum(dom_low.count(k) for k in DOM_WRITE_KEYS)
@@ -511,6 +683,32 @@ class FeatureExtractor:
                                        if path else 0.0)
             f["path_ext_susp_flag"] = float(any(path.lower().endswith(e) for e in PATH_SUSP_EXT))
             f["path_digit_run_flag"] = float(bool(re.search(r"[0-9]{8,}", path)))
+
+        # K 组 脚本源/可写目录（v5；report12）
+        # 只对 v5/v6 计算；v2/v3/v4 逐位不受影响。解码语义必须与 Rust decode::unquote_plus 一致。
+        if self.version in ("v5", "v6"):
+            dec = unquote_plus(raw_all)
+            n_src_url = len(SRC_URL_RE.findall(dec))
+            n_src_script = len(SRC_SCRIPT_EXT_RE.findall(dec))
+            n_writable = len(SRC_WRITABLE_DIR_RE.findall(dec))
+            n_same_origin = len(SRC_SAME_ORIGIN_RE.findall(dec))
+            n_js_scheme = len(SRC_JS_SCHEME_RE.findall(dec))
+            n_sink = len(SCRIPT_SINK_RE.findall(dec))
+            den_params = params if params else 1
+            den_dec = len(dec) if dec else 1
+            f["src_param_url_flag"] = float(n_src_url > 0)
+            f["src_param_script_ext_flag"] = float(n_src_script > 0)
+            f["src_param_writable_dir_flag"] = float(n_writable > 0)
+            f["src_param_same_origin_flag"] = float(n_same_origin > 0)
+            f["src_param_js_scheme_flag"] = float(n_js_scheme > 0)
+            f["src_param_url_r"] = n_src_url / den_params
+            f["script_sink_flag"] = float(n_sink > 0)
+            f["script_sink_r"] = n_sink / den_dec
+
+        # L 组 opaque token 上下文（v6；正常 hex/UUID/JWT/base64 token 误拦）
+        if self.version == "v6":
+            dec6 = unquote_plus(raw_all)
+            f.update(_v6_token_features(dec6, path))
 
         vec = [f.get(n, 0.0) for n in self._base]
         if self.include_ngram:

@@ -111,11 +111,29 @@ pub const J_V4_NAMES: [&str; 8] = [
     "path_deep_flag", "path_backslash_flag", "path_encoded_dot_r",
     "path_ext_susp_flag", "path_digit_run_flag",
 ];
+/// v5 追加 K 组（report12）：脚本源 include / 可写目录 / 脚本 sink。仅追加不改位。
+pub const K_V5_NAMES: [&str; 8] = [
+    "src_param_url_flag", "src_param_script_ext_flag",
+    "src_param_writable_dir_flag", "src_param_same_origin_flag",
+    "src_param_js_scheme_flag", "src_param_url_r",
+    "script_sink_flag", "script_sink_r",
+];
+/// v6 追加 L 组（正常 opaque token 误拦）：8 维。
+pub const V6_NAMES: [&str; 8] = [
+    "opaque_token_param_flag", "opaque_token_value_flag",
+    "hex_token_value_flag", "jwt_value_flag",
+    "opaque_token_only_flag", "attack_signal_excl_token_flag",
+    "token_with_sqli_flag", "token_with_xss_cmd_trav_flag",
+];
 
 /// 现役特征维度（v3；数据面默认）。v4 升维产物在 staging/切换时用 `FEATURE_DIM_V4`。
 pub const FEATURE_DIM: usize = 96;
 /// v4 特征维度（112 = 96 + I 组 DOM-sink 8 + J 组路径形态 8）。
 pub const FEATURE_DIM_V4: usize = 112;
+/// v5 特征维度（120 = v4 + K 组脚本源/可写目录 8；report12）。
+pub const FEATURE_DIM_V5: usize = 120;
+/// v6 特征维度（128 = v5 + L 组 opaque token 上下文 8。
+pub const FEATURE_DIM_V6: usize = 128;
 
 #[derive(Debug, Clone, Default)]
 pub struct Request {
@@ -395,24 +413,242 @@ fn path_digit_run_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"[0-9]{8,}").unwrap())
 }
 
+// ---- v5 K 组 脚本源/可写目录 regex（与 python/features.py 语义一致）----
+// 边界用 `[?&;\s]`：K 组跑在 `raw_all = path?query body` 上，body 前有空格。
+fn src_url_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=(?:(?:https?|ftp):)?//").unwrap()
+    })
+}
+
+fn src_script_ext_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=[^\s&]*\.(?:js|mjs|jsx)\b").unwrap()
+    })
+}
+
+fn src_writable_dir_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=[^\s&]*",
+            r"/(?:uploads?|uploaded|hackable(?:/uploads?)?|userfiles?|attachments?|tmp|temp|files?)/",
+        ))
+        .unwrap()
+    })
+}
+
+fn src_same_origin_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=(?:/|\.\./|//|",
+            r"(?:https?|ftp)://(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.))",
+        ))
+        .unwrap()
+    })
+}
+
+fn src_js_scheme_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:^|[?&;\s])[a-z0-9_.-]{1,32}=(?:javascript|data|vbscript)\s*:")
+            .unwrap()
+    })
+}
+
+fn script_sink_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i)document\s*\.\s*(?:title|cookie|domain|write|writeln|location)",
+            r"|window\s*\[",
+            r"|(?:location|top|self|parent)\s*=",
+            r"|(?:fetch|sendBeacon|XMLHttpRequest|eval|atob)\s*\(",
+        ))
+        .unwrap()
+    })
+}
+
+// ---- v6 L 组 opaque token 上下文（与 python/features.py 语义一致）----
+fn hex_token_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^[0-9a-fA-F]{32,64}$").unwrap())
+}
+
+fn uuid_token_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+            .unwrap()
+    })
+}
+
+fn jwt_token_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$").unwrap()
+    })
+}
+
+fn b64_token_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^[A-Za-z0-9+/=_-]{20,}$").unwrap())
+}
+
+fn long_id_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^[0-9]{12,20}$").unwrap())
+}
+
+const TOKEN_PARAM_NAMES: &[&str] = &[
+    "token", "access_token", "refresh_token", "id_token", "csrf", "_token",
+    "authenticity_token", "hash", "nonce", "sig", "signature", "hmac",
+    "digest", "etag", "sha", "sha1", "sha256", "checksum", "state", "code",
+    "key", "api_key", "apikey", "client_secret", "request_id", "trace_id",
+    "correlation_id", "session", "sid", "auth", "ticket", "otp", "captcha",
+    "challenge", "verifier", "saml_request", "relay_state", "traceparent",
+    "x_amz_signature", "x_amz_credential", "x_amz_security_token",
+    "phpsessid", "jsessionid", "sessionid", "sessid", "connect_sid",
+];
+const TOKEN_PARAM_SUFFIXES: &[&str] = &[
+    "_token", "_csrf", "_hash", "_nonce", "_sig", "_signature", "_hmac",
+    "_digest", "_etag", "_checksum", "_secret", "_key", "_ticket",
+    "_verifier", "_challenge", "_credential",
+];
+
+fn norm_param_name(name: &str) -> String {
+    name.trim().to_lowercase().replace('-', "_")
+}
+
+fn is_tokenish_param(name: &str) -> bool {
+    let n = norm_param_name(name);
+    if n.is_empty() {
+        return false;
+    }
+    TOKEN_PARAM_NAMES.contains(&n.as_str())
+        || TOKEN_PARAM_SUFFIXES.iter().any(|s| n.ends_with(s))
+}
+
+fn strip_token_value(value: &str) -> &str {
+    value.trim().trim_matches(|c| c == '"' || c == '\'')
+}
+
+fn is_opaque_value(value: &str, tokenish: bool) -> bool {
+    let v = strip_token_value(value);
+    if v.is_empty() {
+        return false;
+    }
+    if hex_token_re().is_match(v) || uuid_token_re().is_match(v) || jwt_token_re().is_match(v) {
+        return true;
+    }
+    tokenish && (b64_token_re().is_match(v) || long_id_re().is_match(v))
+}
+
+fn param_pairs(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for part in text.split(|c| c == '&' || c == '\n') {
+        if part.is_empty() {
+            continue;
+        }
+        match part.split_once('=') {
+            Some((k, v)) => out.push((k.to_string(), v.to_string())),
+            None => out.push((part.to_string(), String::new())),
+        }
+    }
+    out
+}
+
+/// L 组：q/b 的 token 外文本强信号 + opaque token 上下文。
+fn v6_features(dec: &str) -> [f64; 8] {
+    let (url_part, body_part) = match dec.split_once(' ') {
+        Some((a, b)) => (a, b),
+        None => (dec, ""),
+    };
+    let query_part = match url_part.split_once('?') {
+        Some((_p, q)) => q,
+        None => "",
+    };
+    let qpairs = param_pairs(query_part);
+    let bpairs = param_pairs(body_part);
+
+    let mut pieces: Vec<String> = Vec::new();
+    let mut tokenish_present = false;
+    let mut opaque_value = false;
+    let mut hex_value = false;
+    let mut jwt_value = false;
+    for (k, v) in qpairs.iter().chain(bpairs.iter()) {
+        let tok_name = is_tokenish_param(k);
+        let op = is_opaque_value(v, tok_name);
+        if op {
+            opaque_value = true;
+            if tok_name {
+                tokenish_present = true;
+            }
+            let sv = strip_token_value(v);
+            if hex_token_re().is_match(sv) {
+                hex_value = true;
+            }
+            if jwt_token_re().is_match(sv) {
+                jwt_value = true;
+            }
+        }
+        pieces.push(format!("{}={}", k, if op { "TOKEN" } else { v.as_str() }));
+    }
+    let nq = qpairs.len();
+    let q_excl = pieces[..nq].join("&");
+    let b_excl = pieces[nq..].join("&");
+    // 只看 query/body 的 token 外文本；path 本身由 J 组/路径规则负责，
+    // 不能因为接口名含 `javascript`（DVWA JS 模块）就误判为攻击上下文。
+    let excl = format!("{q_excl} {b_excl}");
+    let excl_low = excl.to_lowercase();
+    let excl_tok = token_counts_bag(&excl_low);
+    let (sql_s, _) = cat_hits(&excl_low, &excl_tok, SQL_STRONG_WORDS, &[], SQL_STRONG_SYMS, &[]);
+    let (xss_s, _) = cat_hits(&excl_low, &excl_tok, XSS_STRONG_WORDS, &[], XSS_STRONG_SYMS, &[]);
+    let (cmd_s, _) = cat_hits(&excl_low, &excl_tok, CMD_STRONG_WORDS, &[], CMD_STRONG_SYMS, &[]);
+    let (trv_s, _) = cat_hits(&excl_low, &excl_tok, TRAV_STRONG_WORDS, &[], TRAV_STRONG_SYMS, &[]);
+    let attack = (sql_s + xss_s + cmd_s + trv_s) > 0;
+    [
+        tokenish_present as i32 as f64,
+        opaque_value as i32 as f64,
+        hex_value as i32 as f64,
+        jwt_value as i32 as f64,
+        (tokenish_present && !attack) as i32 as f64,
+        attack as i32 as f64,
+        (tokenish_present && sql_s > 0) as i32 as f64,
+        (tokenish_present && (xss_s > 0 || cmd_s > 0 || trv_s > 0)) as i32 as f64,
+    ]
+}
+
 /// 路径是否以危险/敏感扩展结尾（path_ext_susp_flag）
 fn path_susp_ext(path: &str) -> bool {
     let pl = path.to_lowercase();
     PATH_SUSP_EXT.iter().any(|e| pl.ends_with(e))
 }
 
-/// 抽取特征（现役 v3：96 维；v4 请用 `extract_v4`，112 维）。两版本前 96 维逐位一致。
+/// 抽取特征（现役 v3：96 维；v4/v5/v6 请用 `extract_v4` / `extract_v5` / `extract_v6`）。
 pub fn extract(req: &Request) -> Vec<f32> {
-    extract_impl(req, false)
+    extract_impl(req, false, false, false)
 }
 
 /// 抽取特征（v4：112 维 = v3 的 96 维 + I 组 DOM-sink 8 + J 组路径形态 8）。
-/// 供 v4 代际的门禁 / 训练评估使用；数据面现役仍是 v3（96 维）。
 pub fn extract_v4(req: &Request) -> Vec<f32> {
-    extract_impl(req, true)
+    extract_impl(req, true, false, false)
 }
 
-fn extract_impl(req: &Request, v4: bool) -> Vec<f32> {
+/// 抽取特征（v5：120 维 = v4 + K 组脚本源/可写目录 8；report12）。
+pub fn extract_v5(req: &Request) -> Vec<f32> {
+    extract_impl(req, true, true, false)
+}
+
+/// 抽取特征（v6：128 维 = v5 + L 组 opaque token 上下文 8）。
+pub fn extract_v6(req: &Request) -> Vec<f32> {
+    extract_impl(req, true, true, true)
+}
+
+fn extract_impl(req: &Request, v4: bool, v5: bool, v6: bool) -> Vec<f32> {
     let method = {
         let m = if req.method.is_empty() { "GET" } else { &req.method };
         m.to_uppercase()
@@ -542,7 +778,15 @@ fn extract_impl(req: &Request, v4: bool) -> Vec<f32> {
         0
     };
 
-    let mut f: Vec<f32> = Vec::with_capacity(if v4 { FEATURE_DIM_V4 } else { FEATURE_DIM });
+    let mut f: Vec<f32> = Vec::with_capacity(if v6 {
+        FEATURE_DIM_V6
+    } else if v5 {
+        FEATURE_DIM_V5
+    } else if v4 {
+        FEATURE_DIM_V4
+    } else {
+        FEATURE_DIM
+    });
     macro_rules! push {
         ($v:expr) => {
             f.push(($v) as f32)
@@ -740,6 +984,47 @@ fn extract_impl(req: &Request, v4: bool) -> Vec<f32> {
         push!(path_digit_run_re().is_match(path) as i32);
     }
 
-    debug_assert_eq!(f.len(), if v4 { FEATURE_DIM_V4 } else { FEATURE_DIM });
+    if v5 {
+        // ---- K 组 脚本源/可写目录（v5；report12）----
+        // Python 侧：dec = unquote_plus(raw_all)；K 组在解码后文本上计算。
+        let dec = crate::decode::unquote_plus(&raw_all);
+        let n_url = src_url_re().find_iter(&dec).count();
+        let n_script = src_script_ext_re().find_iter(&dec).count();
+        let n_writable = src_writable_dir_re().find_iter(&dec).count();
+        let n_same_origin = src_same_origin_re().find_iter(&dec).count();
+        let n_js_scheme = src_js_scheme_re().find_iter(&dec).count();
+        let n_sink = script_sink_re().find_iter(&dec).count();
+        let den_params = if params > 0 { params } else { 1 } as f64;
+        let den_dec = dec.chars().count().max(1) as f64;
+        push!((n_url > 0) as i32);
+        push!((n_script > 0) as i32);
+        push!((n_writable > 0) as i32);
+        push!((n_same_origin > 0) as i32);
+        push!((n_js_scheme > 0) as i32);
+        push!(n_url as f64 / den_params);
+        push!((n_sink > 0) as i32);
+        push!(n_sink as f64 / den_dec);
+    }
+
+    if v6 {
+        // ---- L 组 opaque token 上下文（v6）----
+        let dec = crate::decode::unquote_plus(&raw_all);
+        for x in v6_features(&dec) {
+            push!(x);
+        }
+    }
+
+    debug_assert_eq!(
+        f.len(),
+        if v6 {
+            FEATURE_DIM_V6
+        } else if v5 {
+            FEATURE_DIM_V5
+        } else if v4 {
+            FEATURE_DIM_V4
+        } else {
+            FEATURE_DIM
+        }
+    );
     f
 }

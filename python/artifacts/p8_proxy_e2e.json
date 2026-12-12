@@ -90,7 +90,7 @@
     {
       "name": "流级字段(dur_ms/bytes_in/bytes_out/src_ip)",
       "ok": true,
-      "detail": "dur_ms=0.32249999999999995 bytes_in=29 bytes_out=4 src=127.0.0.1"
+      "detail": "dur_ms=0.30029999999999996 bytes_in=29 bytes_out=4 src=127.0.0.1"
     },
     {
       "name": "中文/引号/反斜杠/制表 转义往返一致",
@@ -130,17 +130,17 @@
     {
       "name": "B: 零日**原始穿阈**证据仍保留（有 crossed 也不告警）",
       "ok": true,
-      "detail": "crossed=1/7"
+      "detail": "crossed=2/7"
     },
     {
-      "name": "B: 阈值与 policy 同源（监督 0.420000 / 零日 -7.153619）",
+      "name": "B: 阈值与 policy 同源（监督 0.420000 / 零日 -8.036291）",
       "ok": true,
-      "detail": "sup=[0.42] zd=[-7.153619] policy=0.420000/-7.153619"
+      "detail": "sup=[0.42] zd=[-8.036291] policy=0.420000/-8.036291"
     },
     {
       "name": "B: **SHAP Top-K 归因**只对 alert/block 计算（allow 不算，省掉最贵一步）",
       "ok": true,
-      "detail": "flagged=5 allow=2 K=[8] top1=['entropy', 'sql_weak_r', 'xss_strong_r', 'sql_weak_r', 'ext_len']"
+      "detail": "flagged=5 allow=2 K=[8] top1=['max_token_len', 'sql_weak_r', 'xss_strong_r', 'sql_weak_r', 'ext_len']"
     },
     {
       "name": "C: 请求条数一致",
@@ -165,7 +165,7 @@
     {
       "name": "C: 命中记录的规则集指纹与策略**同源**",
       "ok": true,
-      "detail": "disk=['db68f3725c165d4a'] policy=db68f3725c165d4a"
+      "detail": "disk=['f5401cdcc0b92a77'] policy=f5401cdcc0b92a77"
     },
     {
       "name": "C: 规则证据被策略采纳（pred.rule_weight == rules.weight）",
@@ -173,7 +173,7 @@
       "detail": "weights=[0.0, 0.0, 6.0, 14.0, 0.0, 0.0, 0.0]"
     },
     {
-      "name": "C: rules_flagged 与规则集阻断线逐条一致（现役 block 规则 84 条 / 阻断线 1.0）",
+      "name": "C: rules_flagged 与规则集阻断线逐条一致（现役 block 规则 94 条 / 阻断线 1.0）",
       "ok": true,
       "detail": "flagged=2/7"
     },
@@ -265,12 +265,12 @@
         "ua": "p8-probe/1.0",
         "body_len": 0,
         "action": "block",
-        "supervised_score": 0.685683,
+        "supervised_score": 0.740559,
         "supervised_flagged": true,
-        "zero_day_score": -15.322467,
+        "zero_day_score": -15.379883,
         "zero_day_score_crossed": false,
         "zero_day_flagged": false,
-        "shap_top1": "entropy"
+        "shap_top1": "max_token_len"
       },
       {
         "method": "POST",
@@ -278,9 +278,9 @@
         "ua": "p8-probe/1.0",
         "body_len": 13,
         "action": "allow",
-        "supervised_score": 0.073617,
+        "supervised_score": 0.030895,
         "supervised_flagged": false,
-        "zero_day_score": -9.317393,
+        "zero_day_score": -9.902387,
         "zero_day_score_crossed": false,
         "zero_day_flagged": false,
         "shap_top1": null
@@ -291,9 +291,9 @@
         "ua": "sqlmap/1.7",
         "body_len": 29,
         "action": "block",
-        "supervised_score": 0.999434,
+        "supervised_score": 0.99192,
         "supervised_flagged": true,
-        "zero_day_score": -7.641423,
+        "zero_day_score": -8.052905,
         "zero_day_score_crossed": false,
         "zero_day_flagged": false,
         "shap_top1": "sql_weak_r"
@@ -304,9 +304,9 @@
         "ua": "Mozilla/5.0",
         "body_len": 29,
         "action": "block",
-        "supervised_score": 0.99998,
+        "supervised_score": 0.999977,
         "supervised_flagged": true,
-        "zero_day_score": -7.049933,
+        "zero_day_score": -7.741037,
         "zero_day_score_crossed": true,
         "zero_day_flagged": true,
         "shap_top1": "xss_strong_r"
@@ -317,9 +317,9 @@
         "ua": "p8-probe/1.0",
         "body_len": 29,
         "action": "block",
-        "supervised_score": 0.7603,
+        "supervised_score": 0.67667,
         "supervised_flagged": true,
-        "zero_day_score": -9.01281,
+        "zero_day_score": -8.917348,
         "zero_day_score_crossed": false,
         "zero_day_flagged": false,
         "shap_top1": "sql_weak_r"
@@ -330,11 +330,11 @@
         "ua": "p8-probe/1.0",
         "body_len": 200005,
         "action": "block",
-        "supervised_score": 0.980542,
+        "supervised_score": 0.885506,
         "supervised_flagged": true,
-        "zero_day_score": -8.362131,
-        "zero_day_score_crossed": false,
-        "zero_day_flagged": false,
+        "zero_day_score": -7.734845,
+        "zero_day_score_crossed": true,
+        "zero_day_flagged": true,
         "shap_top1": "ext_len"
       },
       {
@@ -343,9 +343,9 @@
         "ua": "p8-probe/1.0",
         "body_len": 2048,
         "action": "allow",
-        "supervised_score": 0.004257,
+        "supervised_score": 0.006604,
         "supervised_flagged": false,
-        "zero_day_score": -15.075644,
+        "zero_day_score": -14.98707,
         "zero_day_score_crossed": false,
         "zero_day_flagged": false,
         "shap_top1": null
@@ -360,5 +360,5 @@
     "`pred` 是拿**上线模型**（训练集带 body 记录 = 0 条）对真实流量算的诊断值，**不能当验收指标**；",
     "阈值必须在真实本地良性留出流量上重标定（python/thresholds.py --pool file:...）"
   ],
-  "tmp_dir": "C:\\Users\\lenovo\\AppData\\Local\\Temp\\p8_proxy_iaqytvbq"
+  "tmp_dir": "C:\\Users\\lenovo\\AppData\\Local\\Temp\\p8_proxy_srw9pqjk"
 }

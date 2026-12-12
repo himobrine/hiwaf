@@ -1,34 +1,34 @@
 {
   "schema": 2,
-  "version": 67,
+  "version": 70,
   "generated_by": "thresholds.py",
-  "generated_at": "2026-12-12 19:49:01",
+  "generated_at": "2026-12-12 22:17:03",
   "zero_day_enabled": true,
   "calibration_pool": {
     "name": "本地流量文件 calibration_pool.jsonl 共 12000 条",
-    "source": "file:F:\\waf\\python\\artifacts\\staging\\waf2026_v4e\\calibration_pool.jsonl",
+    "source": "file:F:\\waf\\python\\artifacts\\staging\\waf2026_v6\\calibration_pool.jsonl",
     "n": 12000,
     "n_overlap": 0,
     "overlap_rate": 0.0,
-    "training_set": "训练指纹仅来自 --train-keys（不重建旧语料） + upload_keys=292177",
+    "training_set": "训练指纹仅来自 --train-keys（不重建旧语料） + upload_keys=305548",
     "n_training": 0,
-    "n_upload_training": 292177
+    "n_upload_training": 305548
   },
   "supervised": {
     "artifact": "xgboost_v20261015_001.onnx",
-    "artifact_sha1_16": "d346a25650e7c57b",
+    "artifact_sha1_16": "ad375a2e806240b5",
     "score_def": "1 - P(normal)",
     "target_fpr": "manual-0.42",
     "threshold": 0.42,
     "thresholds": {
-      "0.001": 0.3332539200782776,
-      "0.01": 0.0013271570205688477,
-      "0.03": 0.00016295909881591797
+      "0.001": 0.3750420808792114,
+      "0.01": 0.0018638372421264648,
+      "0.03": 0.00017267465591430664
     },
     "actual_fpr": {
       "0.001": 0.001,
-      "0.01": 0.010083333333333333,
-      "0.03": 0.030666666666666665
+      "0.01": 0.01025,
+      "0.03": 0.03133333333333333
     },
     "effective_target_fpr": 0.006237993773181049,
     "budget_deduction": 0.003762006226818951,
@@ -42,31 +42,31 @@
       "4": "traversal"
     },
     "training_recipe_note": "阈值仅在下方 calibration_pool 上标定",
-    "note": "阈值手工覆写 0.42（v3/v4b 一致口径）：自动 1%FPR 标定 在 DVWA 真实良性上误拦。v4d 补富文本语料后良/攻分离仍充足。"
+    "note": "阈值手工覆写 0.42（v3/v4/v5/v6 一致口径）：自动 1%FPR 在 DVWA 真实良性上误拦。v6 复核：opaque token 留出 0/788 误拦、token+攻击 348/348（规则补齐 header/cookie）。"
   },
   "zero_day": {
     "artifact": "iforest_lean_v20261015_001.onnx",
-    "artifact_sha1_16": "190185e523206969",
+    "artifact_sha1_16": "891f2c334a117c72",
     "score_def": "-avg_path_len",
     "target_fpr": "0.005",
-    "threshold": -7.153618812561035,
+    "threshold": -8.036291122436523,
     "thresholds": {
-      "0.001": -6.622064113616943,
-      "0.01": -7.4119553565979,
-      "0.03": -10.9835205078125
+      "0.001": -7.026997089385986,
+      "0.01": -8.387927055358887,
+      "0.03": -10.764178276062012
     },
     "actual_fpr": {
       "0.001": 0.001,
-      "0.01": 0.01,
+      "0.01": 0.010166666666666666,
       "0.03": 0.03
     }
   },
   "rules": {
     "enabled": true,
     "ruleset_path": "artifacts/rules_authoritative.json",
-    "ruleset_sha1_16": "db68f3725c165d4a",
-    "n_rules": 135,
-    "n_block_rules": 84,
+    "ruleset_sha1_16": "f5401cdcc0b92a77",
+    "n_rules": 146,
+    "n_block_rules": 94,
     "min_weight_to_block": 1.0,
     "nominal_target_fpr": 0.01,
     "sup_target_fpr": 0.006237993773181049,
@@ -91,15 +91,15 @@
   },
   "fusion": {
     "policy": "supervised_block__zero_day_alert__rules_block",
-    "description": "监督通道命中 -> block；规则通道的 block 规则权重和 ≥ 阻断线 -> block；仅零日通道命中、或规则通道有命中（但不够阻断线）-> alert（需人工复核）；否则 allow。零日通道不单独阻断：其误报语义是\"没见过\"，而非\"确认是攻击\"。⚠️ 顶层 `zero_day_enabled=false` 时零日通道**不参与融合**（分数仍计算留证）。 ⚠️ 规则通道的误报预算已从监督通道的目标 FPR 里**扣掉**：监督目标 1% -> 0.6238%（扣掉规则的阻断误报 0.3762%，135 条规则 / 84 条 block）。并且只有当**磁盘上的规则集指纹与策略记录一致**时规则通道才生效 —— 预算是对着特定规则集算出来的。",
+    "description": "监督通道命中 -> block；规则通道的 block 规则权重和 ≥ 阻断线 -> block；仅零日通道命中、或规则通道有命中（但不够阻断线）-> alert（需人工复核）；否则 allow。零日通道不单独阻断：其误报语义是\"没见过\"，而非\"确认是攻击\"。⚠️ 顶层 `zero_day_enabled=false` 时零日通道**不参与融合**（分数仍计算留证）。 ⚠️ 规则通道的误报预算已从监督通道的目标 FPR 里**扣掉**：监督目标 1% -> 0.6238%（扣掉规则的阻断误报 0.3762%，146 条规则 / 94 条 block）。并且只有当**磁盘上的规则集指纹与策略记录一致**时规则通道才生效 —— 预算是对着特定规则集算出来的。",
     "actions": {
       "allow": "放行",
       "alert": "告警（零日通道 / 规则通道的非 block 命中；强制人工复核）",
-      "block": "阻断（监督通道 或 权重和≥阻断线的 block 规则；当前 84 条）"
+      "block": "阻断（监督通道 或 权重和≥阻断线的 block 规则；当前 94 条）"
     }
   },
-  "union_fpr_on_pool": 0.011166666666666667,
+  "union_fpr_on_pool": 0.010916666666666667,
   "block_fpr_on_pool": 0.00625,
   "fused_block_fpr_on_pool": 0.008916666666666666,
-  "effective_fused_fpr_on_pool": 0.013833333333333333
+  "effective_fused_fpr_on_pool": 0.013583333333333333
 }

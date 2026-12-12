@@ -71,6 +71,10 @@ def main() -> int:
             ver = "v3"
         elif in_dim == 112:
             ver = "v4"
+        elif in_dim == 120:
+            ver = "v5"
+        elif in_dim == 128:
+            ver = "v6"
         fx = FeatureExtractor(version=ver)
         print(f"\n=== {name}  ({path})  features={ver}  in_dim={in_dim}")
         if in_dim is not None and in_dim != len(fx.names):

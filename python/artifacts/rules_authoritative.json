@@ -8,15 +8,15 @@
  ],
  "min_weight_to_block": 1.0,
  "counts": {
-  "total": 135,
-  "block": 84,
-  "alert": 51,
+  "total": 146,
+  "block": 94,
+  "alert": 52,
   "mined": 21,
-  "custom": 44,
+  "custom": 55,
   "crs": 0,
   "wafjson": 66,
-  "proven": 65,
-  "user_override": 14,
+  "proven": 76,
+  "user_override": 25,
   "testing": 0,
   "breaker": 0,
   "by_verdict": {
@@ -26,7 +26,7 @@
    "keep": 7
   },
   "by_kind": {
-   "detector": 131,
+   "detector": 142,
    "guard": 4
   }
  },
@@ -29555,6 +29555,242 @@
     "action_requested": "block",
     "action_forced": "block",
     "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+   }
+  },
+  {
+   "id": "upload_ext_js",
+   "name": "upload_ext_js",
+   "regex": "(?i)filename\\s*=\\s*\"[^\"]*\\.(?:js|mjs|hta)(?:[ .]*)\"",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "high",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report12: CSP 同源上传脚本链——JS 上传/上传内容 sink/可写目录脚本加载/include 指向可写目录"
+   }
+  },
+  {
+   "id": "upload_js_sink",
+   "name": "upload_js_sink",
+   "regex": "(?i)(?:document\\s*\\.\\s*(?:title|cookie|domain|write|writeln|location)|window\\s*\\[|(?:location|top|self|parent)\\s*=|(?:fetch|eval|atob|btoa|sendBeacon|XMLHttpRequest)\\s*\\()",
+   "scopes": [
+    "upload"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report12: CSP 同源上传脚本链——JS 上传/上传内容 sink/可写目录脚本加载/include 指向可写目录"
+   }
+  },
+  {
+   "id": "path_upload_script",
+   "name": "path_upload_script",
+   "regex": "(?i)/(?:uploads?|uploaded|hackable(?:/uploads?)?)/[^/?#]+\\.(?:js|mjs|jsx|hta)(?:[?#]|$)",
+   "scopes": [
+    "path"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report12: CSP 同源上传脚本链——JS 上传/上传内容 sink/可写目录脚本加载/include 指向可写目录"
+   }
+  },
+  {
+   "id": "csp_include_writable_script",
+   "name": "csp_include_writable_script",
+   "regex": "(?i)(?:^|[?&;\\n])(?:include|inc|src|url|file|template|view|load|path|page)\\s*=\\s*(?:[a-z][a-z0-9+.-]*:)?(?://)?[^&\\s\\\"'<>]*/(?:uploads?|uploaded|hackable(?:/uploads?)?)/[^&\\s\\\"'<>]*\\.(?:js|mjs|jsx)(?:[?#&\\s\\\"']|$)",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report12: CSP 同源上传脚本链——JS 上传/上传内容 sink/可写目录脚本加载/include 指向可写目录"
+   }
+  },
+  {
+   "id": "csp_include_js_scheme",
+   "name": "csp_include_js_scheme",
+   "regex": "(?i)(?:^|[?&;\\n])(?:include|inc|src|url|file|template|view|load|path|page)\\s*=\\s*(?:javascript|data|vbscript)\\s*:",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report12: CSP 同源上传脚本链——JS 上传/上传内容 sink/可写目录脚本加载/include 指向可写目录"
+   }
+  },
+  {
+   "id": "csp_include_files_script",
+   "name": "csp_include_files_script",
+   "regex": "(?i)(?:^|[?&;\\n])(?:include|inc|src|url|file|template|view|load|path|page)\\s*=\\s*(?:[a-z][a-z0-9+.-]*:)?(?://)?[^&\\s\\\"'<>]*/(?:userfiles?|attachments?|tmp|temp|files?)/[^&\\s\\\"'<>]*\\.(?:js|mjs|jsx)(?:[?#&\\s\\\"']|$)",
+   "scopes": [
+    "query",
+    "body"
+   ],
+   "severity": "high",
+   "weight": 1.0,
+   "action": "alert",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report12: CSP 同源上传脚本链——JS 上传/上传内容 sink/可写目录脚本加载/include 指向可写目录"
+   }
+  },
+  {
+   "id": "cmd_cookie_shell",
+   "name": "cmd_cookie_shell",
+   "regex": "(?i)(?:;|\\||&&|\\$\\(|`)[ ]*(?:whoami|wget|curl|bash|sh|cmd\\.exe|powershell|nc\\b|/bin/sh|id\\b|uname|cat\\b|ls\\b)",
+   "scopes": [
+    "cookie"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "v6 补漏：Cookie/Headers 命令拼接（AI 只看 query/body，规则兜底）"
+   }
+  },
+  {
+   "id": "cmd_header_shell",
+   "name": "cmd_header_shell",
+   "regex": "(?i)(?:;|\\||&&|\\$\\(|`)[ ]*(?:whoami|wget|curl|bash|sh|cmd\\.exe|powershell|nc\\b|/bin/sh|id\\b|uname|cat\\b|ls\\b)",
+   "scopes": [
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "v6 补漏：Cookie/Headers 命令拼接（AI 只看 query/body，规则兜底）"
+   }
+  },
+  {
+   "id": "xss_event_attribute_all",
+   "name": "xss_event_attribute_all",
+   "regex": "(?i)\\b(?:ontoggle|onbeforetoggle|onanimationstart|onanimationend|onanimationiteration|ontransitionend|ontransitionstart|onpointerover|onpointerenter|onpointerdown|onpointerup|onpointerout|onpointerleave|onpointermove|onpointercancel|onpointerrawupdate|onfocusin|onfocusout|onauxclick|onwheel|ontouchstart|ontouchend|ontouchmove|ondragstart|ondragover|ondrop|ondragend|oncontextmenu|onsearch|onvisibilitychange|onbeforeunload|onhashchange|onpopstate|onpageshow|onpagehide|onresize|onscroll|oncopy|onpaste|oncut)\\s*=",
+   "scopes": [
+    "full"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "report11/12 补漏：ontoggle/pointer/animation 等事件属性确定性拦截"
+   }
+  },
+  {
+   "id": "trav_cookie_header",
+   "name": "trav_cookie_header",
+   "regex": "(?i)(?:\\.\\.%2f|\\.\\./|\\.\\.\\\\|/etc/passwd|/proc/self|boot\\.ini|win\\.ini)",
+   "scopes": [
+    "cookie",
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "v6 补漏：Cookie/Headers 命令拼接（AI 只看 query/body，规则兜底）"
+   }
+  },
+  {
+   "id": "xss_cookie_header_markup",
+   "name": "xss_cookie_header_markup",
+   "regex": "(?i)<\\s*script[\\s>]|javascript\\s*:|\\b(?:ontoggle|onbeforetoggle|onanimationstart|onanimationend|onpointerover|onpointerenter|onpointerdown|onerror|onload|onclick|onfocus|onmouseover|onmouseenter|onsubmit|onchange)\\s*=",
+   "scopes": [
+    "cookie",
+    "headers"
+   ],
+   "severity": "critical",
+   "weight": 1.0,
+   "action": "block",
+   "source": "custom",
+   "provenance": {
+    "kind": "detector",
+    "verdict": "user_override",
+    "qualification": "user_override",
+    "overridden": true,
+    "action_requested": "block",
+    "action_forced": "block",
+    "note": "v6 补漏：Cookie/Headers 命令拼接（AI 只看 query/body，规则兜底）"
    }
   }
  ]

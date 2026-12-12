@@ -36,6 +36,12 @@ pub const XGB_TREES_JSON: &str = "xgb_trees.json";
 /// 现役默认 v3（96 维）；v4（112 维）代际的 artifacts 目录会自带 `feature_names_v4.json`，
 /// 引擎按 `feat_dim` 校验名称维度，文件名不符只会禁用归因、不影响判定。
 pub const FEATURE_NAMES_JSON: &str = "feature_names_v3.json";
+/// v4 特征名（112 维；report10 代际）。
+pub const FEATURE_NAMES_V4_JSON: &str = "feature_names_v4.json";
+/// v5 特征名（120 维；report12 代际）。
+pub const FEATURE_NAMES_V5_JSON: &str = "feature_names_v5.json";
+/// v6 特征名（128 维；opaque token 代际）。
+pub const FEATURE_NAMES_V6_JSON: &str = "feature_names_v6.json";
 /// 归因返回的特征数（**诊断展示用**，不参与判定）。
 pub const SHAP_TOPK: usize = 8;
 
@@ -239,11 +245,17 @@ impl Engine {
         check_model_sha("零日", &cfg.zero_day.artifact_sha1_16, &if_sha1_16)?;
 
         // 归因是可选的诊断能力：素材缺失只是"没有 Top-K"，绝不让它拖垮判定。
-        // 特征名文件探测：优先 v4（112 维，新代际切换后现役目录带 feature_names_v4.json）；
-        // 不存在或不是 112 维再回退现役 v3（feature_names_v3.json）。据此推断 feat_dim。
-        let mut names = load_names(&artifacts.join("feature_names_v4.json")).unwrap_or_default();
-        if names.len() != features::FEATURE_DIM_V4 {
-            names = load_names(&artifacts.join(FEATURE_NAMES_JSON)).unwrap_or_default();
+        // 特征名文件探测：优先 v6（128 维），其次 v5（120），v4（112），最后 v3（96）。
+        // 切换代际后 artifacts 目录会带对应的 feature_names_vN.json，据此推断 feat_dim。
+        let mut names = load_names(&artifacts.join(FEATURE_NAMES_V6_JSON)).unwrap_or_default();
+        if names.len() != features::FEATURE_DIM_V6 {
+            names = load_names(&artifacts.join(FEATURE_NAMES_V5_JSON)).unwrap_or_default();
+            if names.len() != features::FEATURE_DIM_V5 {
+                names = load_names(&artifacts.join(FEATURE_NAMES_V4_JSON)).unwrap_or_default();
+                if names.len() != features::FEATURE_DIM_V4 {
+                    names = load_names(&artifacts.join(FEATURE_NAMES_JSON)).unwrap_or_default();
+                }
+            }
         }
         let forest = match shap::Forest::load(&artifacts.join(XGB_TREES_JSON).to_string_lossy()) {
             Ok(f) => Some(f),
@@ -253,19 +265,27 @@ impl Engine {
             }
         };
         if !names.is_empty() && names.len() != features::FEATURE_DIM
-            && names.len() != features::FEATURE_DIM_V4 {
+            && names.len() != features::FEATURE_DIM_V4
+            && names.len() != features::FEATURE_DIM_V5
+            && names.len() != features::FEATURE_DIM_V6 {
             eprintln!(
-                "[engine] ⚠️ 特征名维度 {} 不属于 96(v3)/112(v4)，已禁用归因（防止错位贴名）",
+                "[engine] ⚠️ 特征名维度 {} 不属于 96(v3)/112(v4)/120(v5)/128(v6)，已禁用归因（防止错位贴名）",
                 names.len(),
             );
         }
-        // 从特征名长度推断特征版本：96=v3（现役），112=v4。
-        // 切换 v4 时代理 artifacts 目录里是 `feature_names_v4.json`（112 名）。
-        let feat_dim = if names.len() == features::FEATURE_DIM_V4 {
+        // 从特征名长度推断特征版本：96=v3，112=v4，120=v5，128=v6。
+        let feat_dim = if names.len() == features::FEATURE_DIM_V6 {
+            features::FEATURE_DIM_V6
+        } else if names.len() == features::FEATURE_DIM_V5 {
+            features::FEATURE_DIM_V5
+        } else if names.len() == features::FEATURE_DIM_V4 {
             features::FEATURE_DIM_V4
         } else {
             features::FEATURE_DIM
         };
+        eprintln!("[engine] 特征维度 {feat_dim}（feature_names={} 个，v6={} v5={} v4={} v3={}）",
+                  names.len(), features::FEATURE_DIM_V6, features::FEATURE_DIM_V5,
+                  features::FEATURE_DIM_V4, features::FEATURE_DIM);
         Ok(Self {
             xgb,
             ifo,
@@ -300,7 +320,9 @@ impl Engine {
     pub fn has_attribution(&self) -> bool {
         self.forest.is_some()
             && (self.names.len() == features::FEATURE_DIM
-                || self.names.len() == features::FEATURE_DIM_V4)
+                || self.names.len() == features::FEATURE_DIM_V4
+                || self.names.len() == features::FEATURE_DIM_V5
+                || self.names.len() == features::FEATURE_DIM_V6)
     }
 
     /// 设置归因触发策略（数据面在 `Engine::load` 之后立刻覆盖）。
@@ -466,7 +488,11 @@ fn shap_key(f: &[f32], cls: usize) -> u64 {
         rule_ev: &crate::decision::RuleEvidence,
     ) -> Result<Score> {
         let t0 = std::time::Instant::now();
-        let f = if self.feat_dim >= features::FEATURE_DIM_V4 {
+        let f = if self.feat_dim >= features::FEATURE_DIM_V6 {
+            features::extract_v6(req)
+        } else if self.feat_dim >= features::FEATURE_DIM_V5 {
+            features::extract_v5(req)
+        } else if self.feat_dim >= features::FEATURE_DIM_V4 {
             features::extract_v4(req)
         } else {
             features::extract(req)

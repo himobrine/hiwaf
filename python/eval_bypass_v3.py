@@ -73,7 +73,9 @@ def meta_version(path: str) -> tuple:
             continue
         names = m.get("feature_names") or []
         if names and len(names) == len(set(names)) and os.path.samefile(cand, mpath):
-            return (m.get("features_version") or ("v4" if len(names) == 112 else "v3")), names
+            return (m.get("features_version") or ("v6" if len(names) == 128 else
+                                                   "v5" if len(names) == 120 else
+                                                   ("v4" if len(names) == 112 else "v3"))), names
         if os.path.samefile(cand, mpath):
             return (m.get("features_version") or "v2"), names
     return "v3", None
@@ -121,13 +123,17 @@ def main() -> int:
         dim0 = ort.InferenceSession(path, providers=["CPUExecutionProvider"]).get_inputs()[0].shape
         in_dim = int(dim0[1]) if len(dim0) > 1 and dim0[1] is not None else None
         ver, names = meta_version(path)
-        # 无可靠 meta 时按 ONNX 输入维数决定 v2/v3/v4
+        # 无可靠 meta 时按 ONNX 输入维数决定 v2/v3/v4/v5
         if in_dim == 80:
             ver = "v2"
         elif in_dim == 96:
             ver = "v3"
         elif in_dim == 112:
             ver = "v4"
+        elif in_dim == 120:
+            ver = "v5"
+        elif in_dim == 128:
+            ver = "v6"
         fx = FeatureExtractor(version=ver)
         print(f"\n=== {name}  ({path})  features={ver}  in_dim={in_dim}  fx={len(fx.names)}")
         if in_dim is not None and in_dim != len(fx.names):

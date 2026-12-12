@@ -165,7 +165,7 @@ def main():
     import onnxruntime as _ort  # noqa: PLC0415
     _d = int(_ort.InferenceSession(args.xgb_onnx, providers=["CPUExecutionProvider"])
              .get_inputs()[0].shape[1])
-    fx = FeatureExtractor(version="v4" if _d >= 112 else "v3")
+    fx = FeatureExtractor(version="v6" if _d >= 128 else ("v5" if _d >= 120 else ("v4" if _d >= 112 else "v3")))
     X = np.asarray(fx.transform_batch(requests), dtype=np.float32)
     print(f"[testvec] {len(requests)} requests ({N_SYNTH} synthetic + {len(real_r)} {args.corpus})"
           f" x {X.shape[1]} features")

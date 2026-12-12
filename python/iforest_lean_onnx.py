@@ -300,8 +300,8 @@ def main():
                     help="学习曲线 run 名称")
     ap.add_argument("--parent-model", default=None,
                     help="warm start 父代 iforest_model.joblib 路径")
-    ap.add_argument("--features", choices=["v2", "v3", "v4"], default="v3",
-                    help="特征版本（默认 v3 现役旧代际；v4 代际训练必须显式 --features v4）")
+    ap.add_argument("--features", choices=["v2", "v3", "v4", "v5", "v6"], default="v3",
+                    help="特征版本（默认 v3 现役旧代际；v4/v5/v6 代际训练必须显式传）")
     args = ap.parse_args()
     out_dir = args.out_dir
     os.makedirs(out_dir, exist_ok=True)
