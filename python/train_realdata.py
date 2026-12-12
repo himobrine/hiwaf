@@ -804,7 +804,7 @@ def run(version: str, tr, te, lex, rounds: int, depth: int, lr: float,
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--features", choices=["v1", "v2", "v3"], default="v3")
+    ap.add_argument("--features", choices=["v1", "v2", "v3", "v4"], default="v3")
     ap.add_argument("--ab", action="store_true", help="同时跑 v1 与 v2 并对比")
     ap.add_argument("--rounds", type=int, default=400)
     ap.add_argument("--depth", type=int, default=8)

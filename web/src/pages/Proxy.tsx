@@ -568,7 +568,28 @@ export default function Proxy({ user }: { user: User }) {
                 >
                   <Switch />
                 </Form.Item>
+                <Form.Item
+                  name="cookie_harden"
+                  label="响应 Cookie 硬化"
+                  valuePropName="checked"
+                  extra="给响应 Set-Cookie 幂等追加 HttpOnly; SameSite=Lax，阻止 DOM XSS 窃取会话（report10）。"
+                >
+                  <Switch />
+                </Form.Item>
               </Space>
+              <Form.Item
+                name="csp_policy"
+                label="响应 CSP 注入"
+                extra="off=不注入；exfil=允许内联执行但封死出网 beacon（DOM XSS 无法外联，默认）；strict=连内联脚本一起禁（会打断依赖内联脚本的应用）。"
+              >
+                <Select
+                  options={[
+                    { value: 'off', label: 'off（不注入）' },
+                    { value: 'exfil', label: 'exfil（默认：封出网，允许内联执行）' },
+                    { value: 'strict', label: 'strict（禁内联脚本）' },
+                  ]}
+                />
+              </Form.Item>
               <Row gutter={8}>
                 <Col span={12}>
                   <Form.Item name="resp_body" label="响应体采样">

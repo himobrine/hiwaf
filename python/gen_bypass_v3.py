@@ -231,26 +231,67 @@ def ua_rules_eval():
 
 
 def _hdr_benign_rows():
+    """良性头部：**路径与攻击同池**（HDR_ATTACK_PATHS）——消除「路径=攻击」混淆
+    （report4 §4.3：良性 Cookie 在 /sql/sql/Less-20 被误拦的根因）。"""
     rows = []
     i = 0
-    # 组合型：真实请求是 UA + Cookie + Referer 同现，模型必须在正常组合下判 normal
+    # 组合型：UA + Cookie + Referer 同现（真实请求形态），铺在攻击同路径
     for u in HDR_UA_BENIGN:
         for _ in range(2):
             c = HDR_COOKIE_BENIGN[i % len(HDR_COOKIE_BENIGN)]
             r = HDR_REF_BENIGN[i % len(HDR_REF_BENIGN)]
-            rows.append({"method": "GET", "path": f"/p/{i}", "query": "nav=1", "body": "",
+            path = HDR_ATTACK_PATHS[i % len(HDR_ATTACK_PATHS)].format(i=i)
+            rows.append({"method": "GET", "path": path, "query": "nav=1", "body": "",
                          "ua": u, "cookie": c, "referer": r, "label": 0,
                          "source": "report1-hdr-ok", "i": i})
             i += 1
+    # 报告4 Cookie 矩阵良性值（显式回归种子），铺到攻击路径
+    report_cookies = ["uname=1", "uname=Dumb", "x=1", "foo=bar", "foo=abcd",
+                      "PHPSESSID=abc123", "sid=abc; lang=en", "pref=zh; theme=dark"]
+    for c in report_cookies:
+        path = HDR_ATTACK_PATHS[i % len(HDR_ATTACK_PATHS)].format(i=i)
+        rows.append({"method": "GET", "path": path, "query": "", "body": "",
+                     "cookie": c, "label": 0, "source": "report1-hdr-ok", "i": i})
+        i += 1
     for c in HDR_COOKIE_BENIGN:
-        rows.append({"method": "GET", "path": f"/p/{i}", "query": "", "body": "",
+        path = HDR_ATTACK_PATHS[i % len(HDR_ATTACK_PATHS)].format(i=i)
+        rows.append({"method": "GET", "path": path, "query": "", "body": "",
                      "cookie": c, "label": 0, "source": "report1-hdr-ok", "i": i})
         i += 1
     for x in HDR_XFF_BENIGN:
-        rows.append({"method": "GET", "path": f"/p/{i}", "query": "", "body": "",
+        path = HDR_ATTACK_PATHS[i % len(HDR_ATTACK_PATHS)].format(i=i)
+        rows.append({"method": "GET", "path": path, "query": "", "body": "",
                      "headers": f"x-forwarded-for: {x}", "label": 0,
                      "source": "report1-hdr-ok", "i": i})
         i += 1
+    return rows
+
+
+# 海量良性头部（report4 §4.3 根修）：让「正常请求 + 良性 Cookie/UA/Referer」成为强先验。
+# 221k 正常池头部全空，少量良性样本压不过「头部出现=可疑」的先验；
+# 这里批量注入短值/常规值的良性 Cookie（含 uname=1/x=1/foo=bar 等报告值），铺满攻击路径。
+def _hdr_benign_large(n: int = 1200):
+    names = ["uname", "x", "foo", "a", "b", "id", "uid", "user", "token", "sid",
+             "session", "PHPSESSID", "JSESSIONID", "lang", "theme", "pref", "notice",
+             "visited", "_ga", "__cf_bm", "auth"]
+    vals = ["1", "0", "2", "123", "42", "bar", "abc", "abcd", "Dumb", "ok", "yes",
+            "dark", "zh-CN", "abc123", "deadbeef", "3f9c2b", "g7H2", "2026-12-01",
+            "true", "false", "xyz789"]
+    pools = (HDR_ATTACK_PATHS
+             + ["/index.php", "/", "/list", "/profile", "/search", "/api/v1/items"])
+    rows = []
+    for i in range(n):
+        name = names[i % len(names)]
+        val = vals[(i * 7) % len(vals)]
+        path = pools[i % len(pools)].format(i=i)
+        r = {"method": "GET" if i % 4 else "POST",
+             "path": path, "query": "nav=1" if i % 3 == 0 else "",
+             "body": "q=1" if (i % 4 == 0 and i % 3 == 0) else "",
+             "cookie": f"{name}={val}",
+             "ua": HDR_UA_BENIGN[i % len(HDR_UA_BENIGN)],
+             "referer": HDR_REF_BENIGN[(i * 3) % len(HDR_REF_BENIGN)] if i % 2 == 0 else "",
+             "label": 0, "source": "report1-hdr-ok-large", "i": i}
+        rows.append(r)
     return rows
 
 
@@ -318,6 +359,8 @@ def main():
 
     # ---- Phase B：头部注入面语料（规模化，train/eval 同源分片）----
     h_tr_atk, h_tr_ben, h_ev_atk, h_ev_ben = header_split()
+    # report4 §4.3：海量良性头部（含短值 Cookie）只进 train，压平「头部出现=可疑」先验
+    h_tr_ben = h_tr_ben + _hdr_benign_large(1200)
     for name, rows in (("header_attack_train", h_tr_atk), ("header_benign_train", h_tr_ben),
                        ("eval_header_attack", h_ev_atk), ("eval_header_benign", h_ev_ben)):
         path = os.path.join(OUT, f"{name}.jsonl")

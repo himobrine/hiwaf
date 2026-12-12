@@ -39,8 +39,10 @@ CASES = [
 
 def main() -> int:
     model = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_MODEL
-    fx = FeatureExtractor(version="v3")
     sess = ort.InferenceSession(model, providers=["CPUExecutionProvider"])
+    # 按 ONNX 输入维度选特征版本：96=v3（现役旧代际）/ 112=v4（report10 升维）
+    in_dim = int(sess.get_inputs()[0].shape[1])
+    fx = FeatureExtractor(version="v4" if in_dim >= 112 else "v3")
     ok_all = True
     for name, kw in CASES:
         scores = []

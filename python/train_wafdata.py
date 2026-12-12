@@ -92,7 +92,9 @@ def _load_extra(paths) -> list:
                 # Phase B：头部字段（cookie/ua/referer/headers）透传，缺失留空
                 for k in ("cookie", "ua", "referer", "headers"):
                     row[k] = str(d.get(k) or "")
-                key = (row["method"], row["path"], row["query"], row["body"])
+                key = (row["method"], row["path"], row["query"], row["body"],
+                   row.get("cookie") or "", row.get("ua") or "",
+                   row.get("referer") or "", row.get("headers") or "")
                 if key in seen:
                     continue
                 seen.add(key)
@@ -112,7 +114,7 @@ def describe(rows, title):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="新 traindata 监督训练（warm start 现役）")
-    ap.add_argument("--features", choices=["v2", "v3"], default="v3")
+    ap.add_argument("--features", choices=["v2", "v3", "v4"], default="v3")
     ap.add_argument("--rounds", type=int, default=400)
     ap.add_argument("--depth", type=int, default=8)
     ap.add_argument("--lr", type=float, default=0.1)

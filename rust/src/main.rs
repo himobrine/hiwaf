@@ -268,12 +268,18 @@ fn main() -> Result<()> {
     println!("[proto] models loaded (xgb + lean iforest)");
 
     // ---- 1) Rust 特征重算 vs Python ----
+    // 按 testvec 声明的维度选特征版本（96=v3 现役 / 112=v4 新代际）。
+    let extract_fn: fn(&features::Request) -> Vec<f32> = if d >= features::FEATURE_DIM_V4 {
+        features::extract_v4
+    } else {
+        features::extract
+    };
     let mut feat_diff = 0.0f32;
     let mut worst = (0usize, 0usize);
     let mut any_diff = false;
     for (i, req) in tv.requests.iter().enumerate() {
         let r = features::Request::from_json(req);
-        let f = features::extract(&r);
+        let f = extract_fn(&r);
         assert_eq!(f.len(), d, "feature dim mismatch: {} vs {}", f.len(), d);
         for (j, v) in f.iter().enumerate() {
             let dv = (v - tv.features[i][j]).abs();
@@ -823,13 +829,13 @@ fn main() -> Result<()> {
     {
         let req = features::Request::from_json(&tv.requests[0]);
         for _ in 0..200 {
-            let _ = features::extract(&req);
+            let _ = extract_fn(&req);
         }
         let iters = 20000usize;
         let mut ts = Vec::with_capacity(iters);
         for _ in 0..iters {
             let t = Instant::now();
-            let _ = features::extract(&req);
+            let _ = extract_fn(&req);
             ts.push(t.elapsed().as_secs_f64() * 1000.0);
         }
         ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -844,7 +850,7 @@ fn main() -> Result<()> {
     {
         let req = features::Request::from_json(&tv.requests[0]);
         let mut run_all = || -> Result<()> {
-            let f = features::extract(&req);
+            let f = extract_fn(&req);
             let x1 = Tensor::from_array(([1usize, d], f.clone().into_boxed_slice()))?;
             let _ = ap(xgb.run(ort::inputs!["input" => x1]))?;
             let x2 = Tensor::from_array(([1usize, d], f.clone().into_boxed_slice()))?;
@@ -875,7 +881,7 @@ fn main() -> Result<()> {
         let req = features::Request::from_json(&tv.requests[0]);
         let cls = argmax(&probs[0..5]);
         let mut run = |want_shap: bool| -> Result<()> {
-            let f = features::extract(&req);
+            let f = extract_fn(&req);
             let x1 = Tensor::from_array(([1usize, d], f.clone().into_boxed_slice()))?;
             let _ = ap(xgb.run(ort::inputs!["input" => x1]))?;
             let x2 = Tensor::from_array(([1usize, d], f.clone().into_boxed_slice()))?;

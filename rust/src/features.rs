@@ -1,8 +1,9 @@
-//! 特征提取的 Rust 移植，对齐 `python/features.py` **v3** 的结构化通道。
+//! 特征提取的 Rust 移植，对齐 `python/features.py` **v4** 的结构化通道。
 //!
 //! 特征顺序（必须与 Python `FeatureExtractor._base_names()` 完全一致）：
 //!   A 请求形态 11  B 组成/熵 11  C 关键词 16  D 攻击模式 4  E 结构/语法 8
 //!   F 特殊字符占比 30  G 参数值域结构 8  H 头部注入面 8（v3；不含 UA，保证判定对 UA 不变）
+//!   I DOM-sink 8  J 路径形态 8（v4；report10：DOM XSS 家族 + 路径级判别力）
 //!
 //! 只用整数计数与初等浮点运算（`ln_1p` / `log2`），保证跨语言可复现。
 
@@ -83,7 +84,38 @@ pub const H_V3_NAMES: [&str; 8] = [
 pub const SQL_ALT_VALUE_WORDS: [&str; 4] = ["in", "between", "not", "exists"];
 pub const VALUE_CMP_CHARS: &str = "=<>!";
 pub const HDR_SPECIAL: &str = "'\";()=<>!%";
+
+// ---- v4 I 组 DOM-sink 关键词（与 python/features.py 逐字一致）----
+pub const DOM_WRITE_KEYS: [&str; 7] = [
+    "document.write", "document.writeln", "innerhtml=", "innerhtml(",
+    "outerhtml=", "outerhtml(", "insertadjacenthtml",
+];
+pub const DOM_READ_KEYS: [&str; 6] = [
+    "location.hash", "location.href", "location.search",
+    "location.assign", "location.replace", "window.location",
+];
+
+// ---- v4 J 组 危险扩展（path_ext_susp_flag）----
+pub const PATH_SUSP_EXT: [&str; 11] = [
+    ".bak", ".old", ".sql", ".zip", ".tar", ".gz", ".inc",
+    ".phps", ".swp", ".orig", ".dist",
+];
+// ---- v4 I 组 DOM-sink（report10）+ J 组路径形态（待办清单 ⑤），追加不改位 ----
+pub const I_V4_NAMES: [&str; 8] = [
+    "dom_write_flag", "dom_location_fn_flag", "dom_cookie_r",
+    "dom_eval_fn_flag", "dom_attr_event_r", "dom_uri_js_r",
+    "dom_sink_mix_flag", "dom_frag_marker_flag",
+];
+pub const J_V4_NAMES: [&str; 8] = [
+    "path_sens_suffix_flag", "path_entropy", "path_seg_avg",
+    "path_deep_flag", "path_backslash_flag", "path_encoded_dot_r",
+    "path_ext_susp_flag", "path_digit_run_flag",
+];
+
+/// 现役特征维度（v3；数据面默认）。v4 升维产物在 staging/切换时用 `FEATURE_DIM_V4`。
 pub const FEATURE_DIM: usize = 96;
+/// v4 特征维度（112 = 96 + I 组 DOM-sink 8 + J 组路径形态 8）。
+pub const FEATURE_DIM_V4: usize = 112;
 
 #[derive(Debug, Clone, Default)]
 pub struct Request {
@@ -263,6 +295,13 @@ fn hdr_or_eq_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r#"(?i)\bor\b\s*['"]?\w+['"]?\s*="#).unwrap())
 }
 
+/// Cookie 是否"可疑"（report6 §5：良性会话 Cookie 不进特征，判定不随会话变化）
+fn cookie_suspicious(c: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r##"(?i)['"]|--|#|/\*|\bor\b|\band\b|union|\|\||&&"##).unwrap())
+        .is_match(c)
+}
+
 /// 按 `token_char` 切 token 并小写计数（hdr_strong_word 用）
 fn token_counts_bag(hay: &str) -> HashMap<String, usize> {
     let mut tok: HashMap<String, usize> = HashMap::new();
@@ -290,8 +329,90 @@ fn title_case(w: &str) -> String {
     }
 }
 
-/// 抽取特征（v3：96 维，与 Python v3 逐位对齐）
+// ---- v4 I 组 DOM-sink regex（与 python/features.py 语义一致）----
+fn dom_uri_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?i)(?:javascript|data)\s*:[^&]{2,}"#).unwrap())
+}
+
+fn dom_eval_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r#"(?i)\b(?:eval|new\s+Function)\s*\(|setAttribute\s*\(\s*(?:src|href)\s*,\s*(?:javascript|data)\s*:"#,
+        )
+        .unwrap()
+    })
+}
+
+fn dom_attr_event_re() -> &'static Regex {
+    // 对应 Python：['"]\s*on[a-z]+\s*=\s*['"]?[^'"]{2,}
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        let p = r#"(?i)["']\s*on[a-z]+\s*=\s*["']?[^"']{2,}"#;
+        Regex::new(p).unwrap()
+    })
+}
+
+fn dom_frag_marker_re() -> &'static Regex {
+    // 对应 Python DOM_FRAG_RE：# / %23 / %2523
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"#|%23|%2523"#).unwrap())
+}
+
+fn dom_frag_code_re() -> &'static Regex {
+    // 对应 Python DOM_FRAG_CODE_RE（fragment 后随 < 标签 / onXxx= / javascript:）
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        let p = r#"(?:#|%23|%2523)[^&\s]{0,120}<|(?:#|%23|%2523)[^&\s]{0,120}\bon[a-z]+\s*=|(?:#|%23|%2523)[^&\s]{0,120}javascript\s*:"#;
+        Regex::new(p).unwrap()
+    })
+}
+
+// ---- v4 J 组 路径形态 regex ----
+fn path_sens_file_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        let p = r#"(?i)(?:\.htpasswd|\.htaccess|\.env|\.git/config|\.git/HEAD|\.svn/entries
+|phpinfo\.php|php\.ini|wp-login\.php|xmlrpc\.php|web\.config|boot\.ini
+|\.bash_history|\.ssh|id_rsa|\.DS_Store|\.git-credentials)"#;
+        Regex::new(p).unwrap()
+    })
+}
+
+fn path_backslash_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?:^|/)\\[a-z]"#).unwrap())
+}
+
+fn path_enc_dot_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"%2e|%252e|%2f|%252f|%5c|%5c%5c"#).unwrap())
+}
+
+fn path_digit_run_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"[0-9]{8,}").unwrap())
+}
+
+/// 路径是否以危险/敏感扩展结尾（path_ext_susp_flag）
+fn path_susp_ext(path: &str) -> bool {
+    let pl = path.to_lowercase();
+    PATH_SUSP_EXT.iter().any(|e| pl.ends_with(e))
+}
+
+/// 抽取特征（现役 v3：96 维；v4 请用 `extract_v4`，112 维）。两版本前 96 维逐位一致。
 pub fn extract(req: &Request) -> Vec<f32> {
+    extract_impl(req, false)
+}
+
+/// 抽取特征（v4：112 维 = v3 的 96 维 + I 组 DOM-sink 8 + J 组路径形态 8）。
+/// 供 v4 代际的门禁 / 训练评估使用；数据面现役仍是 v3（96 维）。
+pub fn extract_v4(req: &Request) -> Vec<f32> {
+    extract_impl(req, true)
+}
+
+fn extract_impl(req: &Request, v4: bool) -> Vec<f32> {
     let method = {
         let m = if req.method.is_empty() { "GET" } else { &req.method };
         m.to_uppercase()
@@ -421,7 +542,7 @@ pub fn extract(req: &Request) -> Vec<f32> {
         0
     };
 
-    let mut f: Vec<f32> = Vec::with_capacity(FEATURE_DIM);
+    let mut f: Vec<f32> = Vec::with_capacity(if v4 { FEATURE_DIM_V4 } else { FEATURE_DIM });
     macro_rules! push {
         ($v:expr) => {
             f.push(($v) as f32)
@@ -532,7 +653,14 @@ pub fn extract(req: &Request) -> Vec<f32> {
     push!(if val_total > 0 { val_paren as f64 / val_total as f64 } else { 0.0 });
 
     // H 头部注入面（8，v3/Phase B）——对应 python/features.py 的 H 分支，逐位一致
-    let hdr = format!("{} {} {}", req.cookie, req.referer, req.headers);
+    // UA 不进特征（UA 无关）；良性会话 Cookie 也不进特征（report6 §5 会话无关），
+    // 仅可疑 Cookie（含注入标记）保留。
+    let cookie = if cookie_suspicious(&req.cookie) {
+        req.cookie.clone()
+    } else {
+        String::new()
+    };
+    let hdr = format!("{} {} {}", cookie, req.referer, req.headers);
     let hdr_low = hdr.to_lowercase();
     let hdr_toks = token_counts_bag(&hdr_low);
     let (hdr_s, _hw) = cat_hits(&hdr_low, &hdr_toks, SQL_STRONG_WORDS, &[], SQL_STRONG_SYMS, &[]);
@@ -559,6 +687,59 @@ pub fn extract(req: &Request) -> Vec<f32> {
     push!(if hdn > 0.0 { hdr_special as f64 / hdn } else { 0.0 });
     push!(hdr_len.ln_1p());
 
-    debug_assert_eq!(f.len(), FEATURE_DIM);
+    if v4 {
+        // ---- I 组 DOM-sink（v4；report10）----
+        // Python 侧：dom_low = " ".join(vals).lower() + " " + low_all
+        let dom_low = format!("{} {}", vals.join(" ").to_lowercase(), low_all);
+        let dom_write: usize = DOM_WRITE_KEYS
+            .iter()
+            .map(|k| count(&dom_low, k))
+            .sum();
+        let dom_read: usize = DOM_READ_KEYS
+            .iter()
+            .map(|k| count(&dom_low, k))
+            .sum();
+        let dom_cookie = count(&dom_low, "document.cookie");
+        let dom_uri = dom_uri_re().find_iter(&dom_low).count();
+        let dom_eval = dom_eval_re().find_iter(&dom_low).count();
+        let dom_attr: usize = vals
+            .iter()
+            .map(|v| dom_attr_event_re().find_iter(v).count())
+            .sum();
+        let dom_frag_marker = dom_frag_marker_re().find_iter(&dom_low).count();
+        let dom_frag_code = dom_frag_code_re().find_iter(&dom_low).count();
+        let dom_den = dom_low.chars().count().max(1) as f64;
+        push!((dom_write > 0) as i32);
+        push!((dom_read > 0) as i32);
+        push!(dom_cookie as f64 / dom_den);
+        push!((dom_eval > 0) as i32);
+        push!(dom_attr as f64 / dom_den);
+        push!(dom_uri as f64 / dom_den);
+        push!(((dom_write > 0) && (dom_read > 0 || dom_cookie > 0)) as i32);
+        push!(((dom_frag_marker > 0) && (dom_frag_code > 0)) as i32);
+
+        // ---- J 组 路径形态（v4；待办清单 ⑤）----
+        let path_depth_v4 = path.matches('/').count() as f64;
+        push!(path_sens_file_re().is_match(path) as i32);
+        push!(shannon_entropy(path));
+        let segs: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+        push!(if segs.is_empty() {
+            0.0
+        } else {
+            segs.iter().map(|s| s.chars().count() as f64).sum::<f64>()
+                / segs.len() as f64
+        });
+        push!((path_depth_v4 >= 6.0) as i32);
+        push!(path_backslash_re().is_match(path) as i32);
+        push!(if path.is_empty() {
+            0.0
+        } else {
+            path_enc_dot_re().find_iter(path).count() as f64 / path.chars().count() as f64
+        });
+        push!(path_susp_ext(path) as i32);
+        push!(path_digit_run_re().is_match(path) as i32);
+    }
+
+    debug_assert_eq!(f.len(), if v4 { FEATURE_DIM_V4 } else { FEATURE_DIM });
     f
 }

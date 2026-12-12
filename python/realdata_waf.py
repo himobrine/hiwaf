@@ -193,6 +193,21 @@ def req_key_sha1(s: Dict) -> str:
     return hashlib.sha1(req_key(s).encode("utf-8", "replace")).hexdigest()
 
 
+# 头部字段（仅存在于外部增量/事件快照行；parquet/xlsx 等旧行没有）
+HDR_KEYS = ("cookie", "ua", "referer", "headers")
+
+
+def req_key_full(s: Dict) -> str:
+    """头部感知的**去重**键：method/path/query/body + cookie/ua/referer/headers。
+
+    仅用于外部增量的去重（`_dedupe(key_fn=req_key_full)`），**不**改动 `req_text`/
+    `req_key` —— 那两处是 parquet 分桶与校准池指纹的共享口径，改了会破坏采样与污染检查。
+    """
+    if any(k in s for k in HDR_KEYS):
+        return req_key(s) + "\x1f" + "\x1f".join(str(s.get(k) or "") for k in HDR_KEYS)
+    return req_text(s)
+
+
 def _bucket(text: str) -> int:
     return int(hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:8], 16) % 1000
 
@@ -931,11 +946,12 @@ def _assign_by_group(rows: List[Dict], train_pct: int = 70, valid_pct: int = 15
     return tr, va, te
 
 
-def _dedupe(rows: List[Dict]) -> List[Dict]:
+def _dedupe(rows: List[Dict], key_fn=None) -> List[Dict]:
     seen = set()
     out = []
+    _key = key_fn or req_text
     for r in rows:
-        k = req_text(r)
+        k = _key(r)
         if k in seen:
             continue
         seen.add(k)
@@ -1206,7 +1222,7 @@ def build_dataset(verbose: bool = True, include_fur: bool = True,
             "by_label": {str(k): v for k, v in sorted(_c.items())},
             "note": "外部增量（事件 + 人工反馈）；只进 train，并过跨语料泄漏剔除",
         }
-        train = _dedupe(train + list(extra_rows))
+        train = _dedupe(train + list(extra_rows), key_fn=req_key_full)
         stats["extra_rows"]["n_after_dedupe"] = len(train) - n_pre_extra
     else:
         stats["extra_rows"] = {"n_in": 0}

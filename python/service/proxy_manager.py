@@ -353,6 +353,11 @@ def _validate_config(patch: Dict[str, Any]) -> Dict[str, Any]:
     out["auto_workers"] = _as_bool("auto_workers", cur.get("auto_workers", True))
     out["artifacts"] = _as_root_path("artifacts", cur["artifacts"])
     out["rules"] = _as_root_path("rules", cur["rules"], allow_empty=True)
+    out["cookie_harden"] = _as_bool("cookie_harden", cur.get("cookie_harden", True))
+    csp_policy = str(cur.get("csp_policy") or "exfil").strip().lower()
+    if csp_policy not in ("off", "exfil", "strict"):
+        raise ValueError("csp_policy 只支持 off/exfil/strict")
+    out["csp_policy"] = csp_policy
     return out
 
 
@@ -424,8 +429,11 @@ def build_argv(cfg: Dict[str, Any], binary: Path) -> list[str]:
         argv += ["--engine-pool", str(cfg["engine_pool"])]
     if cfg.get("perf_detail"):
         argv.append("--perf-detail")
-    if cfg["no_body"]:
+    if cfg.get("no_body"):
         argv.append("--no-body")
+    if not cfg.get("cookie_harden", True):
+        argv.append("--no-cookie-harden")
+    argv += ["--csp", str(cfg.get("csp_policy") or "strict")]
     if not cfg.get("supervised_block", True):
         argv.append("--no-supervised-block")
     if cfg["rules"]:

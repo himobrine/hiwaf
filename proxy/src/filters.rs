@@ -308,6 +308,37 @@ fn upload_text(bytes: &[u8], content_type: &str) -> String {
             rest = &rest[end..];
         }
     }
+    // 所有文件 part 的内容（有界、文本净化）——report6/8：
+    // 双 `uploaded` 字段会各算一个文件 part，PHP 按**最后一个**落盘，
+    // 若只取第一个 part 的内容，第二个马内容永远进不了判定。
+    let mut idx = 0usize;
+    let mut content_total = 0usize;
+    while content_total < 2048 {
+        let Some(ci) = text[idx..].find("filename=\"") else { break };
+        let start = idx + ci;
+        let after = &text[start..];
+        if let Some(sep) = after.find("\r\n\r\n") {
+            let body = &after[sep + 4..];
+            let end = body.find("\r\n--").unwrap_or(body.len());
+            let take = end.min(2048 - content_total);
+            let seg = &body[..take];
+            let clean: String = seg
+                .chars()
+                .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
+                .collect();
+            if !clean.trim().is_empty() {
+                out.push_str(" content=");
+                out.push_str(clean.trim());
+                content_total += clean.len();
+            }
+            idx = start + sep + 4 + take;
+        } else {
+            break;
+        }
+    }
+    if out.len() > 8192 {
+        out.truncate(8192);
+    }
     out
 }
 
@@ -317,6 +348,48 @@ fn content_type(headers: &http::HeaderMap) -> String {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_string()
+}
+
+/// report10 响应侧硬化（纯函数，可单测）：
+/// ① `cookie_harden`：给缺失安全属性的 Set-Cookie 幂等追加 `HttpOnly; SameSite=Lax`；
+/// ② `csp`：上游未提供 CSP 时注入（尊重上游已给的策略，不覆盖）。
+fn apply_response_hardening(
+    upstream_response: &mut ResponseHeader,
+    cookie_harden: bool,
+    csp: Option<&'static str>,
+) {
+    if cookie_harden {
+        let ck: Vec<http::HeaderValue> =
+            upstream_response.headers.get_all("set-cookie").iter().cloned().collect();
+        if !ck.is_empty() {
+            let mut out: Vec<http::HeaderValue> = Vec::with_capacity(ck.len());
+            for hv in ck {
+                let s = hv.to_str().unwrap_or("");
+                let mut v = s.to_string();
+                let low = v.to_ascii_lowercase();
+                if !low.contains("httponly") {
+                    v.push_str("; HttpOnly");
+                }
+                if !low.contains("samesite") {
+                    v.push_str("; SameSite=Lax");
+                }
+                if let Ok(nv) = http::HeaderValue::from_str(&v) {
+                    out.push(nv);
+                }
+            }
+            let _ = upstream_response.remove_header("set-cookie");
+            for nv in out {
+                let _ = upstream_response.append_header("set-cookie", nv);
+            }
+        }
+    }
+    if let Some(csp) = csp {
+        if !upstream_response.headers.contains_key("content-security-policy") {
+            if let Ok(hv) = http::HeaderValue::from_str(csp) {
+                let _ = upstream_response.insert_header("content-security-policy", hv);
+            }
+        }
+    }
 }
 
 fn version_str(v: http::Version) -> String {
@@ -347,8 +420,12 @@ fn request_has_body(h: &RequestHeader) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{body_is_binary, collect_headers, effective_action, is_textual_content_type};
+    use super::{
+        apply_response_hardening, body_is_binary, collect_headers, effective_action,
+        is_textual_content_type,
+    };
     use http::{HeaderMap, HeaderValue};
+    use pingora::http::ResponseHeader;
 
     #[test]
     fn supervised_only_block_downgrades_to_alert() {
@@ -408,6 +485,49 @@ mod tests {
         assert!(!body_is_binary(b"{\"ok\":true}", "application/json"));
         assert!(body_is_binary(&[0xff, 0xfe], ""));
         assert!(body_is_binary(b"a\0b", ""));
+    }
+
+    #[test]
+    fn report10_cookie_harden_adds_missing_flags_and_keeps_existing() {
+        let mut h = ResponseHeader::build(200, None).unwrap();
+        h.append_header("set-cookie", "PHPSESSID=abc123; Path=/").unwrap();
+        // 「已带 HttpOnly 但没 SameSite」「已带 SameSite」 两种都应幂等
+        h.append_header("set-cookie", "tok=x; HttpOnly; Secure").unwrap();
+        apply_response_hardening(&mut h, true, None);
+        let vals: Vec<String> = h.headers.get_all("set-cookie").iter()
+            .filter_map(|v| v.to_str().ok().map(String::from)).collect();
+        assert_eq!(vals.len(), 2, "两条 Set-Cookie 都要保留");
+        assert!(vals[0].contains("; HttpOnly"));
+        assert!(vals[0].contains("; SameSite=Lax"));
+        assert!(vals[1].contains("; SameSite=Lax"));
+        assert_eq!(vals[1].matches("; HttpOnly").count(), 1, "已存在 HttpOnly 时不重复追加");
+        // 关闭硬化时原样保留
+        let mut g = ResponseHeader::build(200, None).unwrap();
+        g.append_header("set-cookie", "a=1").unwrap();
+        apply_response_hardening(&mut g, false, None);
+        assert_eq!(g.headers.get("set-cookie").unwrap().to_str().unwrap(), "a=1");
+    }
+
+    #[test]
+    fn report10_csp_injected_unless_upstream_has_one() {
+        let mut h = ResponseHeader::build(200, None).unwrap();
+        apply_response_hardening(&mut h, false, Some("default-src 'self'; script-src 'self'"));
+        assert_eq!(
+            h.headers.get("content-security-policy").unwrap().to_str().unwrap(),
+            "default-src 'self'; script-src 'self'"
+        );
+        // 上游已有 CSP -> 尊重，不覆盖
+        let mut g = ResponseHeader::build(200, None).unwrap();
+        g.insert_header("content-security-policy", "upstream-owned").unwrap();
+        apply_response_hardening(&mut g, false, Some("default-src 'self'"));
+        assert_eq!(
+            g.headers.get("content-security-policy").unwrap().to_str().unwrap(),
+            "upstream-owned"
+        );
+        // csp=None（off）-> 不注入
+        let mut k = ResponseHeader::build(200, None).unwrap();
+        apply_response_hardening(&mut k, false, None);
+        assert!(!k.headers.contains_key("content-security-policy"));
     }
 }
 
@@ -745,7 +865,6 @@ impl ProxyHttp for Collector {
                                                &ctx.req_headers, "");
                 let block = decision.should_block();
                 ctx.decision = Some(decision);
-                ctx.decided = true;
                 if block {
                     ctx.blocked = true;
                     self.sink.stats.blocked.fetch_add(1, Ordering::Relaxed);
@@ -753,6 +872,13 @@ impl ProxyHttp for Collector {
                         .respond_error_with_body(403, Bytes::from_static(BLOCK_BODY))
                         .await?;
                     return Ok(true);
+                }
+                // 二进制请求体（multipart 上传等）：头部判完未命中时**不要立即定案**——
+                // 否则 request_body_filter 会因 `ctx.decided` 短路，永远看不到上传内容里的
+                // webshell（report6）。交给 body 缓冲阶段按 `upload_text`（含文件内容）终判。
+                // 无 body 的请求没有内容可看，才在此定案。
+                if !has_body {
+                    ctx.decided = true;
                 }
             }
         }
@@ -890,6 +1016,15 @@ impl ProxyHttp for Collector {
         ctx.resp_headers_total = total;
         ctx.resp_headers_stored = stored;
         ctx.resp_headers_truncated = truncated;
+
+        // report10：DOM XSS（含 fragment 投递）的缓解——
+        // ① 会话 Cookie 硬化：HttpOnly + SameSite，阻止 `document.cookie` 窃取会话；
+        // ② CSP 注入：按策略把内联脚本执行 / 出网目的地封死（浏览器侧拦截外联 beacon）。
+        apply_response_hardening(
+            upstream_response,
+            self.cfg.cookie_harden,
+            self.cfg.csp_policy.header(),
+        );
         Ok(())
     }
 

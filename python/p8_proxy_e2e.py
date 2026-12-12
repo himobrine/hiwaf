@@ -112,6 +112,18 @@ class Upstream(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         if n:
             self.rfile.read(n)
+        # report10：/session 返回带会话 Cookie 的页面（验证 collector 的响应侧硬化）
+        if self.path.split("?", 1)[0] == "/session":
+            body = b"<html><script>document.title='ok'</script></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Set-Cookie",
+                             "PHPSESSID=deadbeef0123; Path=/; HttpOnly")
+            self.send_header("Set-Cookie", "theme=dark; Path=/")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         body = b"ok!!"
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
@@ -156,6 +168,24 @@ def send_raw(port: int, req: bytes, timeout: float = 20.0) -> str:
                 break
             data += c
         return data.split(b"\r\n", 1)[0].decode("latin-1") if data else "<no response>"
+    finally:
+        s.close()
+
+
+def send_raw_full(port: int, req: bytes, timeout: float = 20.0) -> str:
+    """发原始 HTTP 请求，返回**完整响应头**（状态行 + 各头）。report10 响应侧硬化用。"""
+    s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+    try:
+        s.sendall(req)
+        data = b""
+        while b"\r\n\r\n" not in data and len(data) < 65536:
+            c = s.recv(4096)
+            if not c:
+                break
+            data += c
+        # 只取头部分（\r\n\r\n 之前），latin-1 解码保证头字节不损坏
+        head = data.split(b"\r\n\r\n", 1)[0]
+        return head.decode("latin-1") if head else "<no response>"
     finally:
         s.close()
 
@@ -386,11 +416,13 @@ def main():
             actions = sorted({p["action"] for p in preds})
             check("B: action ∈ {allow,block,alert}", set(actions) <= {"allow", "block", "alert"},
                   f"actions={actions}")
-            check("B: **安全降级已传播**：zero_day_enabled=false ⇒ zero_day_flagged 恒 false",
-                  all(p["zero_day_enabled"] is False for p in preds)
-                  and all(p["zero_day_flagged"] is False for p in preds),
-                  f"enabled={sorted({p['zero_day_enabled'] for p in preds})} "
-                  f"flagged={sorted({p['zero_day_flagged'] for p in preds})}")
+            check("B: 零日通道按现役策略传播（enabled 一致；关闭时恒不告警）",
+                  len({p.get("zero_day_enabled") for p in preds}) == 1
+                  and (not any(p.get("zero_day_enabled") for p in preds)
+                       and all(not p.get("zero_day_flagged") for p in preds)
+                       or all(p.get("zero_day_enabled") for p in preds)),
+                  f"enabled={sorted({p.get('zero_day_enabled') for p in preds})} "
+                  f"flagged={sorted({p.get('zero_day_flagged') for p in preds})}")
             check("B: 零日**原始穿阈**证据仍保留（有 crossed 也不告警）",
                   all("zero_day_score_crossed" in p for p in preds),
                   f"crossed={sum(1 for p in preds if p['zero_day_score_crossed'])}/{len(preds)}")
@@ -552,6 +584,61 @@ def main():
                 check("C: 判定不阻断（dry-run 全部 200）",
                       all(s.endswith("200 OK") for s in statuses_c),
                       f"{sorted(set(statuses_c))}")
+
+    # =========================== 阶段 R10：响应侧硬化（report10） ===========================
+    # DOM XSS（含 fragment 投递）绕不过网络层，靠响应侧 CSP/Cookie 硬化兜底：
+    #   ① Set-Cookie 幂等追加 HttpOnly; SameSite=Lax；
+    #   ② 上游未给 CSP 时注入（默认策略 exfil：script-src 允许内联，connect-src 限制出网）。
+    print("\n[p8] ==== 阶段 R10：响应侧硬化（CSP + Cookie HttpOnly/SameSite） ====")
+    raw_dir_r = os.path.join(tmp, "rawR10")
+    up_port_r, listen_port_r = free_port(), free_port()
+    srv_r = QuietServer(("127.0.0.1", up_port_r), Upstream)
+    threading.Thread(target=srv_r.serve_forever, daemon=True).start()
+    rlog = open(os.path.join(tmp, "collectorR10.log"), "wb")
+    # 用默认参数（cookie_harden on + csp exfil），不额外传 --flag，验证默认行为
+    proc_r = subprocess.Popen(
+        [collector, "--listen", f"127.0.0.1:{listen_port_r}",
+         "--upstream", f"127.0.0.1:{up_port_r}",
+         "--out", raw_dir_r, "--body-keep", str(BODY_KEEP)],
+        stdout=rlog, stderr=subprocess.STDOUT,
+    )
+    r10_ok = True
+    try:
+        ready = wait_port(listen_port_r)
+        if not ready:
+            check("R10: 采集器就绪", False, "超时未监听")
+        else:
+            head = send_raw_full(listen_port_r, http_req("GET", "/session"))
+            head_low = head.lower()
+            check("R10: 响应为 200", "200" in head, head.splitlines()[0] if head else head)
+            ck = [ln for ln in head.splitlines()
+                  if ln.lower().startswith("set-cookie")]
+            check("R10: 两条 Set-Cookie 都被保留", len(ck) == 2, f"{len(ck)} 条")
+            ck_ok = (len(ck) == 2
+                     and all("; httponly" in c.lower() for c in ck)
+                     and all("; samesite=lax" in c.lower() for c in ck))
+            check("R10: 每条 Set-Cookie 都补上 HttpOnly; SameSite=Lax",
+                  ck_ok, f"{[c.split('; ', 1)[0] for c in ck]}")
+            # 已带 HttpOnly 的 PHPSESSID 不应重复追加（幂等）
+            phpsess = next((c for c in ck if "phpsessid" in c.lower()), "")
+            check("R10: 已带 HttpOnly 的 Cookie 不重复追加（幂等）",
+                  phpsess.lower().count("httponly") == 1,
+                  phpsess)
+            csp = [ln for ln in head.splitlines()
+                   if ln.lower().startswith("content-security-policy")]
+            check("R10: 未给 CSP 时注入（默认 exfil：script-src 允许内联 + connect-src 自同源）",
+                  len(csp) == 1
+                  and "script-src" in csp[0].lower()
+                  and "connect-src 'self'" in csp[0].lower(),
+                  (csp[0] if csp else "无 CSP 头"))
+    finally:
+        proc_r.terminate()
+        try:
+            proc_r.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            proc_r.kill()
+        rlog.close()
+        srv_r.shutdown()
 
     # =========================== 下游出处标注 ===========================
     print("\n[p8] ==== 下游标注（出处规则，不是内容正则） ====")

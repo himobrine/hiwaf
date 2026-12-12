@@ -22,6 +22,11 @@ v2 相对 v1 的修复，对应 `REALDATA_EVALUATION.md` §4 定位出的根因�
   sql_like_regexp_r / sql_kw_in_set_r / bool_arith_flag / val_compare_r / paren_in_val_r
   H 头部注入面 8 —— hdr_sqli_marker_flag / hdr_quote_odd_flag / hdr_alt_or_flag /
   hdr_literal_cmp_r / hdr_like_regexp_r / hdr_strong_word_r / hdr_special_r / hdr_log_len
+  v4 追加（report10 修复，仅追加不改位；`FeatureExtractor(version="v4")`）：
+  I 组 DOM-sink 8 —— dom_write_flag / dom_location_fn_flag / dom_cookie_r /
+  dom_eval_fn_flag / dom_attr_event_r / dom_uri_js_r / dom_sink_mix_flag / dom_frag_marker_flag
+  J 组路径形态 8 —— path_sens_suffix_flag / path_entropy / path_seg_avg / path_deep_flag /
+  path_backslash_flag / path_encoded_dot_r / path_ext_susp_flag / path_digit_run_flag
 """
 from __future__ import annotations
 
@@ -173,6 +178,26 @@ H_V3_NAMES = [
     "hdr_special_r", "hdr_log_len",
 ]
 
+# ---------------------------------------------------------------------------
+# v4 追加特征（report10 修复；仅追加不改位，v2/v3 偏移保持）：I 组 DOM-sink 8 维 +
+# J 组路径形态 8 维。
+#
+# I 组（DOM-sink，服务器可见的 DOM XSS 投递面）：DOM 写/读 sink 在参数值或请求
+# 文本里的出现，捕获 report10 里"非 fragment 通道"的 DOM XSS 家族（fragment 本身
+# 不跨网络层，由响应侧 CSP/Cookie 硬化兜底，模型管不到）。
+# J 组（路径形态）：路径级判别力（敏感后缀 / 熵 / 段统计 / 反斜杠穿越 / 编码点 /
+# 危险扩展 / 数字长段），补"特征体系只围绕参数关键词"（待办清单 ⑤）的盲区。
+I_V4_NAMES = [
+    "dom_write_flag", "dom_location_fn_flag", "dom_cookie_r",
+    "dom_eval_fn_flag", "dom_attr_event_r", "dom_uri_js_r",
+    "dom_sink_mix_flag", "dom_frag_marker_flag",
+]
+J_V4_NAMES = [
+    "path_sens_suffix_flag", "path_entropy", "path_seg_avg",
+    "path_deep_flag", "path_backslash_flag", "path_encoded_dot_r",
+    "path_ext_susp_flag", "path_digit_run_flag",
+]
+
 # 形如 `'a'=` 的「引号字面量 + 比较符」（捕捉 `'a'='a` / `'x'<` 式字符串比较）
 LITERAL_CMP_RE = re.compile(r"['\"][A-Za-z0-9_]{1,64}['\"]\s*[<>!=]{1,2}")
 # SQL 形态的 like / rlike / regexp：必须后跟引号或左括号，避免命中英文 like
@@ -186,17 +211,63 @@ VALUE_CMP_CHARS = "=<>!"
 # ⚠️ UA 不参与模型特征（report3：判定必须对 UA 恒不变）；UA 携带的攻击由
 # 确定性规则（scope=ua）兜底，不再作为 AI 输入。
 H_HEADER_KEYS = ("cookie", "referer", "headers")   # 训练/请求行中可选字段
+
+# report6 §5：良性会话 Cookie（如 PHPSESSID=abc123）不进模型特征，否则同一文件
+# 的访问判定会随"是否带登录 Cookie"变化。只有"可疑 Cookie"（含注入标记）才入特征。
+COOKIE_SUS_RE = re.compile(r"['\"]|--|#|/\*|\bor\b|\band\b|union|\|\||&&", re.IGNORECASE)
 HDR_OR_EQ_RE = re.compile(r"\bor\b\s*['\"]?\w+['\"]?\s*=", re.IGNORECASE)
 HDR_SPECIAL = "'\";()=<>!%"
 
+# ---------------------------------------------------------------------------
+# v4 I 组：DOM-sink（服务器可见的 DOM XSS 投递面）——值与合并文本里匹配
+# ---------------------------------------------------------------------------
+# 参数/请求文本里的"写 sink"：对 DOM 内容做注入的入口
+DOM_WRITE_KEYS = ("document.write", "document.writeln", "innerhtml=",
+                  "innerhtml(", "outerhtml=", "outerhtml(", "insertadjacenthtml")
+# "读 sink"：DOM XSS 通常先读 URL/user 输入再写
+DOM_READ_KEYS = ("location.hash", "location.href", "location.search",
+                 "location.assign", "location.replace", "window.location")
+# "cookie/exfiltration sink"：读取 document.cookie（会话劫持的必经点）
+DOM_COOKIE_KEYS = ("document.cookie",)
+# URI 型载荷（javascript:/data: 直写进事件或 src）
+DOM_URI_RE = re.compile(r"(?:javascript|data)\s*:[^&]{2,}", re.IGNORECASE)
+# eval 型动态执行
+DOM_EVAL_RE = re.compile(r"\b(?:eval|new\s+Function)\s*\(|setAttribute\s*\(\s*(?:src|href)\s*,\s*(?:javascript|data)\s*:",
+                         re.IGNORECASE)
+# 属性注入：`' onmouseover=` / `" onfocus=`
+DOM_ATTR_EVENT_RE = re.compile(r"""['"]\s*on[a-z]+\s*=\s*['"]?[^'"]{2,}""", re.IGNORECASE)
+# fragment 标记：`#` 或编码 `%23` 或 `%2523`（浏览器会剥 fragment，非浏览器客户端可见投递面）
+DOM_FRAG_RE = re.compile(r"#|%23|%2523", re.IGNORECASE)
+# fragment 后随代码片段时才构成投递（`#<script` / `#' on...` / `#javascript:`）
+DOM_FRAG_CODE_RE = re.compile(
+    r"(?:(?:#|%23|%2523)[^&\s]{0,120}<)|"
+    r"(?:(?:#|%23|%2523)[^&\s]{0,120}\bon[a-z]+\s*=)|"
+    r"(?:(?:#|%23|%2523)[^&\s]{0,120}javascript\s*:)", re.IGNORECASE)
+
+# ---------------------------------------------------------------------------
+# v4 J 组：路径形态 —— 补"特征体系只围绕参数关键词"（待办清单 ⑤）的盲区
+# ---------------------------------------------------------------------------
+# 已知敏感路径后缀/文件（探测与利用常见目标）
+PATH_SENS_FILE_RE = re.compile(
+    r"(?i)(?:\.htpasswd|\.htaccess|\.env|\.git/config|\.git/HEAD|\.svn/entries"
+    r"|phpinfo\.php|php\.ini|wp-login\.php|xmlrpc\.php|web\.config|boot\.ini"
+    r"|\.bash_history|\.ssh|id_rsa|\.DS_Store|\.git-credentials)")
+# 反斜杠开头 = Windows 绝对路径型穿越（report8：`\phpStudy/...`）
+PATH_BACKSLASH_RE = re.compile(r"(?:^|/)\\[a-z]")
+# 路径内的编码穿越符（`%2f`/`%5c`/`%2e`/`%252e`），与 decode 后的 `..` 呼应
+PATH_ENC_DOT_RE = re.compile(r"%2e|%252e|%2f|%252f|%5c|%5c%5c", re.IGNORECASE)
+# 备份/源码/危险扩展（探测排点常见）
+PATH_SUSP_EXT = (".bak", ".old", ".sql", ".zip", ".tar", ".gz", ".inc",
+                 ".phps", ".swp", ".orig", ".dist", ".log")
+
 
 class FeatureExtractor:
-    """抽取结构化特征（v2：80 维；v3：96 维 = v2 + 参数值域 G 组 + 头部注入面 H 组）。"""
+    """抽取结构化特征（v2：80 维；v3：96 维 = v2 + G + H；v4：112 维 = v3 + I + J）。"""
 
     def __init__(self, version: str = "v3", include_ngram: bool = False,
                  ngram_dim: int = 128):
-        if version not in ("v2", "v3"):
-            raise ValueError(f"未知特征版本 {version!r}（支持 v2 / v3）")
+        if version not in ("v2", "v3", "v4"):
+            raise ValueError(f"未知特征版本 {version!r}（支持 v2 / v3 / v4）")
         self.version = version
         self.include_ngram = include_ngram
         self.ngram_dim = ngram_dim
@@ -228,9 +299,12 @@ class FeatureExtractor:
             "hex_escape", "val_len_avg", "val_len_max", "val_special_r",
         ]
         base += [f"{name}_r" for _, name in SPECIAL_CHARS]
-        if version == "v3":
+        if version in ("v3", "v4"):
             base += G_V3_NAMES
             base += H_V3_NAMES
+        if version == "v4":
+            base += I_V4_NAMES
+            base += J_V4_NAMES
         return base
 
     # ------------------------------------------------------------------
@@ -343,8 +417,8 @@ class FeatureExtractor:
         for ch, name in SPECIAL_CHARS:
             f[f"{name}_r"] = raw_all.count(ch) / total
 
-        # G 参数值域结构（v3；对 `||`/字符串比较/LIKE/REGEXP/布尔算术式绕过的专用信号）
-        if self.version == "v3":
+        # G 参数值域结构（v3/v4；对 `||`/字符串比较/LIKE/REGEXP/布尔算术式绕过的专用信号）
+        if self.version in ("v3", "v4"):
             val_quote_odd = any(v.count("'") % 2 == 1 for v in vals)
             val_alt_or = any(("||" in v) or ("&&" in v) for v in vals)
             lit_cmp = sum(len(LITERAL_CMP_RE.findall(v)) for v in vals)
@@ -366,8 +440,13 @@ class FeatureExtractor:
             f["paren_in_val_r"] = (val_paren / den) if den else 0.0
 
             # H 组：头部注入面（Cookie/Referer/注入面头）—— Phase B；UA 刻意排除，
-            # 保证模型判定对 User-Agent 恒不变（report3 修复）。
-            hdr = " ".join(str(req.get(k) or "") for k in H_HEADER_KEYS)
+            # 保证模型判定对 User-Agent 恒不变（report3）；良性会话 Cookie 也排除
+            # （report6 §5：判定不随会话变化），仅可疑 Cookie（含注入标记）入特征。
+            cookie = str(req.get("cookie") or "")
+            if cookie and not COOKIE_SUS_RE.search(cookie):
+                cookie = ""
+            hdr = " ".join([cookie, str(req.get("referer") or ""),
+                            str(req.get("headers") or "")])
             hdr_low = hdr.lower()
             hdr_toks = Counter(_TOKEN_RE.findall(hdr_low))
             hdr_strong, _w = _cat_hits(hdr_low, hdr_toks, SQL_STRONG_WORDS, [],
@@ -394,6 +473,44 @@ class FeatureExtractor:
             f["hdr_strong_word_r"] = (hdr_strong / hdn) if hdn else 0.0
             f["hdr_special_r"] = (hdr_special / hdn) if hdn else 0.0
             f["hdr_log_len"] = math.log1p(hdr_len)
+
+        # I 组 DOM-sink（v4；服务器可见的 DOM XSS 投递面，report10）
+        # J 组 路径形态（v4；路径级判别力，待办清单 ⑤）
+        if self.version == "v4":
+            # ---- I 组 ----
+            dom_low = " ".join(vals).lower() + " " + low_all
+            dom_write = sum(dom_low.count(k) for k in DOM_WRITE_KEYS)
+            dom_read = sum(dom_low.count(k) for k in DOM_READ_KEYS)
+            dom_cookie = dom_low.count("document.cookie")
+            dom_uri = len(DOM_URI_RE.findall(dom_low))
+            dom_eval = len(DOM_EVAL_RE.findall(dom_low))
+            dom_attr = sum(len(DOM_ATTR_EVENT_RE.findall(v)) for v in vals)
+            dom_frag_marker = len(DOM_FRAG_RE.findall(dom_low))
+            dom_frag_code = len(DOM_FRAG_CODE_RE.findall(dom_low))
+            dom_den = max(len(dom_low), 1)
+            f["dom_write_flag"] = float(dom_write > 0)
+            f["dom_location_fn_flag"] = float(dom_read > 0)
+            f["dom_cookie_r"] = (dom_cookie / dom_den) if dom_den else 0.0
+            f["dom_eval_fn_flag"] = float(dom_eval > 0)
+            f["dom_attr_event_r"] = (dom_attr / dom_den) if dom_den else 0.0
+            f["dom_uri_js_r"] = (dom_uri / dom_den) if dom_den else 0.0
+            f["dom_sink_mix_flag"] = float(dom_write > 0 and (dom_read > 0 or dom_cookie > 0))
+            f["dom_frag_marker_flag"] = float(dom_frag_marker > 0 and dom_frag_code > 0)
+
+            # ---- J 组 ----
+            path = str(req.get("path") or "")
+            path_depth = path.count("/")
+            f["path_sens_suffix_flag"] = float(bool(PATH_SENS_FILE_RE.search(path)))
+            f["path_entropy"] = shannon_entropy(path)
+            segs = [s for s in path.split("/") if s]
+            f["path_seg_avg"] = (sum(len(s) for s in segs) / len(segs)
+                                 if segs else 0.0)
+            f["path_deep_flag"] = float(path_depth >= 6)
+            f["path_backslash_flag"] = float(bool(PATH_BACKSLASH_RE.search(path)))
+            f["path_encoded_dot_r"] = (len(PATH_ENC_DOT_RE.findall(path)) / len(path)
+                                       if path else 0.0)
+            f["path_ext_susp_flag"] = float(any(path.lower().endswith(e) for e in PATH_SUSP_EXT))
+            f["path_digit_run_flag"] = float(bool(re.search(r"[0-9]{8,}", path)))
 
         vec = [f.get(n, 0.0) for n in self._base]
         if self.include_ngram:

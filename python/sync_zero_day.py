@@ -36,7 +36,7 @@ zd_stage.mkdir(parents=True)
 for src, dst in ((ART / "iforest_lean_waf_001.onnx", "model.onnx"),
                  (ART / "iforest_meta_waf.json", "iforest_meta.json"),
                  (ART / "iforest_model.joblib", "iforest_model.joblib"),
-                 (ART / "feature_names_v3.json", "feature_names_v3.json")):
+                 (ART / "feature_names_v4.json", "feature_names_v4.json")):
     shutil.copy2(src, zd_stage / dst)
 row = None
 with db.session():

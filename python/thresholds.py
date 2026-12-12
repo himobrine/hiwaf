@@ -600,7 +600,12 @@ def main():
                        if v == "normal"), 0)
 
     from features import FeatureExtractor
-    fx = FeatureExtractor()
+    # 按监督 ONNX 输入维度选特征版本：96=v3（旧代际）/112=v4（report10 升维）。
+    # 切换现役后必须是 112 维特征，否则与模型输入 shape 静默错配。
+    import onnxruntime as _ort  # noqa: PLC0415
+    _d = int(_ort.InferenceSession(XGB_ONNX, providers=["CPUExecutionProvider"])
+             .get_inputs()[0].shape[1])
+    fx = FeatureExtractor(version="v4" if _d >= 112 else "v3")
 
     pool, pool_name, source = load_pool(args.pool)
     if len(pool) < 200:

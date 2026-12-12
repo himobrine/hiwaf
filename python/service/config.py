@@ -69,7 +69,7 @@ SUPPRESS_MAX_TTL_HOURS = 2160
 SUPPRESS_SUGGEST_DAYS = max(1, min(90, int(os.environ.get("WAF_SUPPRESS_SUGGEST_DAYS", "30"))))
 SUPPRESS_SUGGEST_MIN = max(1, int(os.environ.get("WAF_SUPPRESS_SUGGEST_MIN", "3")))
 SUPPRESS_COOLDOWN_HOURS = max(0, int(os.environ.get("WAF_SUPPRESS_COOLDOWN_HOURS", "24")))
-FEATURE_NAMES = ARTIFACTS / "feature_names_v3.json"
+FEATURE_NAMES = ARTIFACTS / "feature_names_v4.json"
 RULE_CANDIDATES = ARTIFACTS / "rule_candidates.json"
 CURVES = ARTIFACTS / "curves"
 
@@ -227,6 +227,9 @@ PROXY_DEFAULTS = {
     "artifacts": str(ARTIFACTS),
     # 空字符串 = `--no-rules`（只跑模型/纯采集）。
     "rules": str(RULES_AUTHORITATIVE),
+    # report10 响应侧硬化：会话 Cookie 追加 HttpOnly;SameSite；CSP 注入 off/exfil/strict。
+    "cookie_harden": True,
+    "csp_policy": "exfil",
 }
 
 _EXE = "waf-collector.exe" if os.name == "nt" else "waf-collector"

@@ -35,6 +35,54 @@ impl RespBodyMode {
     }
 }
 
+/// 响应侧 CSP 注入策略（report10：DOM XSS 出网/执行缓解）。
+///
+/// * `Off`：不注入（完全依赖应用）。
+/// * `Exfil`：允许内联脚本执行，但把**出网目的地**限制在同源/data
+///   （`connect-src/img-src/font-src 'self' data:`）——DOM XSS 仍执行，但外联
+///   beacon（fetch/XHR/img/sendBeacon 到攻击者域名）被浏览器拒绝。
+/// * `Strict`：连内联脚本一起禁（`script-src 'self'`），注入即无法执行。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CspPolicy {
+    Off,
+    Exfil,
+    Strict,
+}
+
+impl CspPolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Exfil => "exfil",
+            Self::Strict => "strict",
+        }
+    }
+
+    pub fn header(self) -> Option<&'static str> {
+        match self {
+            Self::Off => None,
+            Self::Exfil => Some(
+                "default-src 'self'; script-src 'unsafe-inline' 'self'; img-src 'self' data:; \
+                 connect-src 'self'; style-src 'unsafe-inline' 'self'; font-src 'self' data:; \
+                 frame-src 'self'",
+            ),
+            Self::Strict => Some(
+                "default-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; \
+                 style-src 'unsafe-inline' 'self'; font-src 'self' data:; frame-src 'self'",
+            ),
+        }
+    }
+
+    fn parse(s: &str) -> Result<Self, String> {
+        match s {
+            "off" => Ok(Self::Off),
+            "exfil" => Ok(Self::Exfil),
+            "strict" => Ok(Self::Strict),
+            other => Err(format!("--csp 只支持 off|exfil|strict，收到 {other:?}")),
+        }
+    }
+}
+
 /// 判定/阻断模式。
 ///
 /// * `Off`：纯采集，不加载模型、不跑规则、不做判定。
@@ -166,6 +214,11 @@ pub struct Config {
     pub rules: Option<PathBuf>,
     /// 热重载轮询周期（秒）。0 = 关闭轮询（等同 `--no-reload`）。
     pub reload_interval: u64,
+    /// 响应 Set-Cookie 硬化：给缺失属性的 Cookie 幂等追加 `HttpOnly; SameSite=Lax`
+    /// （report10：阻止 DOM XSS 经 `document.cookie` 窃取会话）。默认开。
+    pub cookie_harden: bool,
+    /// 响应 CSP 注入策略（report10：DOM XSS 出网/执行缓解）。默认 Exfil。
+    pub csp_policy: CspPolicy,
 }
 
 impl Default for Config {
@@ -199,6 +252,8 @@ impl Default for Config {
             // 默认指向产物目录里的现役规则集；文件不存在就自动不启用（见 main.rs）。
             rules: Some(PathBuf::from("../python/artifacts/rules_authoritative.json")),
             reload_interval: 5,
+            cookie_harden: true,
+            csp_policy: CspPolicy::Exfil,
         }
     }
 }
@@ -384,6 +439,9 @@ pub fn parse_args<I: Iterator<Item = String>>(args: I) -> Result<Config, String>
                     .map_err(|e| format!("--headers-keep 解析失败: {e}"))?
             }
             "--resp-body" => c.resp_body_mode = RespBodyMode::parse(&val("--resp-body")?)?,
+            "--cookie-harden" => c.cookie_harden = true,
+            "--no-cookie-harden" => c.cookie_harden = false,
+            "--csp" => c.csp_policy = CspPolicy::parse(&val("--csp")?)?,
             "--resp-body-keep" => {
                 c.resp_body_keep = val("--resp-body-keep")?
                     .parse()
@@ -522,6 +580,10 @@ pub const HELP: &str = "\
   --rules <file>         规则集路径（默认 ../python/artifacts/rules_authoritative.json；
                          文件不存在则自动不启用规则通道）
   --no-rules             不加载规则通道
+  --cookie-harden        响应 Set-Cookie 追加 HttpOnly; SameSite=Lax（默认）
+  --no-cookie-harden     不硬化（依赖应用自行设置安全属性）
+  --csp <policy>         响应 CSP 注入：off（不注入）/ exfil（默认，允许内联执行、
+                         只限出网同源+data；DOM XSS 无法外联 beacon）/ strict（禁内联脚本）
   --reload-interval <s>  热重载轮询周期（默认 5 秒）
   --no-reload            关闭热重载轮询（改规则就得重启 —— 只用于排查）
   -h, --help             显示本帮助
@@ -617,6 +679,24 @@ mod tests {
         assert_eq!(parse(&["--shap-mode", "off"]).unwrap().shap_mode, ShapMode::Off);
         assert_eq!(parse(&["--shap-mode", "flagged"]).unwrap().shap_mode, ShapMode::Flagged);
         assert!(parse(&["--shap-mode", "nope"]).is_err());
+    }
+
+    #[test]
+    fn report10_hardening_defaults_and_parses() {
+        use super::CspPolicy;
+        // report10 响应侧硬化：默认开启且为 exfil（允许内联执行、封死出网 beacon），
+        // 而不是 strict（会炸掉依赖内联脚本的应用）。
+        let c = parse(&[]).unwrap();
+        assert!(c.cookie_harden);
+        assert_eq!(c.csp_policy, CspPolicy::Exfil);
+        assert!(c.csp_policy.header().unwrap().contains("connect-src 'self'"));
+        assert!(c.csp_policy.header().unwrap().contains("script-src 'unsafe-inline'"));
+        // 显式覆盖与分别关闭
+        assert!(!parse(&["--no-cookie-harden"]).unwrap().cookie_harden);
+        assert_eq!(parse(&["--csp", "strict"]).unwrap().csp_policy, CspPolicy::Strict);
+        assert_eq!(parse(&["--csp", "off"]).unwrap().csp_policy, CspPolicy::Off);
+        assert_eq!(parse(&["--csp", "exfil"]).unwrap().csp_policy, CspPolicy::Exfil);
+        assert!(parse(&["--csp", "nope"]).is_err());
     }
 
     #[test]
