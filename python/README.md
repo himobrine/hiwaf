@@ -76,7 +76,7 @@ v2 的关键修复（v1 用子串计数 + 未归一化，导致正常英文长�
 | `p5_flow_spike.py` | **流级通道 spike**（REALDATA §8.6.6，工作项 F0）：CIC-IDS2017 抽样；随机切分 vs **跨文件**留出两种协议 + 去 `Destination Port` 对照，回答"流级特征到底有没有可分性" |
 | `p7_rule_mining.py` | **字典 → 规则候选**（REALDATA §8.6.7）：容错解析损坏的 `WEB_APPLICATION_PAYLOADS.jsonl`；每条候选规则在 37,000 条真实良性文本上量误报，产出 `artifacts/rule_candidates.json`（含**原文 vs URL 解码**对照与"池支持度"） |
 | `p8_proxy_e2e.py` | **采集数据面端到端验证**（REALDATA §8.8）：起上游+起 `waf-collector` → 发含攻击 body 的请求 → 校验原始 jsonl（**无 label**、body 逐字节、截断后 `body_len` 仍为真实总长、流级字段、转义往返）→ 跑 `collect_http_log.py --canary-prefix` 按**出处**标注 → 阶段 B 用 `--score` 验证**dry-run 判定**（不阻断、`zero_day_enabled=false` ⇒ 不告警、`pred` 进不了标签、**SHAP Top-8 已写入**）→ `artifacts/p8_proxy_e2e.json`（当前 **43/43 PASS**） |
-| `export_feature_names.py` | **96 维特征名的单一来源**：从 `features.py` 导出 `artifacts/feature_names_v3.json`，Rust 采集面（归因贴名）与前端共用；启动期断言维度 = 96 |
+| `export_feature_names.py` | **112 维特征名的单一来源**：从 `features.py` 导出 `artifacts/feature_names_v4.json`，Rust 采集面（归因贴名）与前端共用；启动期断言维度 = 112 |
 | `service/` | **控制面 API**（FastAPI + SQLite + JWT/RBAC + 审计）：总览/事件/告警/策略/反馈/规则/模型/任务/审计；见 `service/README.md` |
 | `ioc_inwild_attack.txt` | 从 error log 挖真实在野攻击用的 IOC 正则（**只用于造测试集，禁止用于训练标签**） |
 | `textsim.py` | 载荷**重复/同源判定**（数字掩码模板 + 字符 4-5gram 余弦 + 并查集聚类）；供审计与分组留出共用 |
