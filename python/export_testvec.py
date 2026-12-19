@@ -73,6 +73,8 @@ def rule_evidence(requests: list, ruleset_path: str) -> dict:
 
     ⚠️ 判定来自 `waf-ai-proto rules replay`，Python 不重写一遍匹配（`re` 与 `regex`
     在 lookaround / 反向引用 / `$` 语义上都不同）。
+
+    返回还带 `hits`（逐样本命中的规则 id 列表），供误报归因使用。
     """
     from service import toolchain
 
@@ -100,13 +102,15 @@ def rule_evidence(requests: list, ruleset_path: str) -> dict:
 
     import hashlib
     sha = hashlib.sha1(open(ruleset_path, "rb").read()).hexdigest()[:16]
-    ev = {"ruleset_sha1_16": [sha] * n, "weight": [], "block_weight": []}
+    ev = {"ruleset_sha1_16": [sha] * n, "weight": [], "block_weight": [], "hits": []}
     for i in range(n):
         o = by_id.get(f"tv#{i}")
         if o is None:
             raise SystemExit(f"[testvec] 规则回放漏了第 {i} 条")
         ev["weight"].append(float(o.get("weight") or 0.0))
         ev["block_weight"].append(float(o.get("block_weight") or 0.0))
+        ev["hits"].append([(h.get("id") or h.get("rule") or h.get("name"))
+                           for h in (o.get("hits") or [])])
     return ev
 
 

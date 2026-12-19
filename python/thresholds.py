@@ -40,6 +40,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import tempfile
 import time
 
@@ -563,7 +564,20 @@ def main():
                          "不传则由本脚本用 waf-ai-proto rules replay 在同一池上实测 Wilson 上界）")
     ap.add_argument("--rule-budget-cap", type=float, default=RULE_BUDGET_CAP_DEFAULT,
                     help=f"规则通道可占用的阻断预算上限（默认 {RULE_BUDGET_CAP_DEFAULT*100:g}%%）")
+    ap.add_argument("--manual-threshold", type=float, default=None,
+                    help="手工指定监督通道阈值（如 0.2），**不做分位标定**。用于"
+                         "「阈值-召回权衡」实验：配合 --out 写 staging 副本，"
+                         "不改现役策略。会在策略里写 target_fpr=manual-<T> 与实测 FPR，"
+                         "并把原分位档位保留在 thresholds 里。")
     args = ap.parse_args()
+
+    # Windows 控制台默认 GBK：⚠️ / ↑ / ⇒ 这类字符会让 print 直接抛
+    # UnicodeEncodeError，把整条策略生成打断（策略其实已经算完了）。
+    # 只对 stdout 放宽为 replace，不改变编码、不影响中文。
+    try:
+        sys.stdout.reconfigure(errors="replace")       # type: ignore[attr-defined]
+    except (AttributeError, ValueError):
+        pass
 
     global XGB_ONNX, IF_ONNX, XGB_META
     xgb_artifact = os.path.basename(XGB_ONNX)
@@ -694,13 +708,13 @@ def main():
                 f"{sup_target*100:.4g}%（规则占 {rule_cost*100:.4g}%），"
                 f"监督通道剩余不足标称预算的 {MIN_SUP_SHARE*100:g}%。拒绝出策略。"
             )
-        print(f"[rules] 预算记账：监督目标 {nominal_target*100:.4g}% − 规则 {rule_cost*100:.4g}% "
+        print(f"[rules] 预算记账：监督目标 {nominal_target*100:.4g}% - 规则 {rule_cost*100:.4g}% "
               f"= {sup_target*100:.4g}%（融合的**阻断** FPR 目标仍是 {nominal_target*100:.4g}%）")
         if n_block_rules == 0:
             print("[rules] 注：现役规则集里没有 block 规则 ⇒ 规则通道目前只产生告警，"
                   "预算占用为 0（融合阻断 FPR 与双通道逐位相同）")
     else:
-        print("[rules] 规则通道未启用（--no-rules 或从未配置）⇒ 融合等价于双通道")
+        print("[rules] 规则通道未启用（--no-rules 或从未配置）=> 融合等价于双通道")
 
     t0 = time.time()
     sup_scores = xgb_scores(pool, fx, normal_idx)
@@ -721,8 +735,28 @@ def main():
         artifact_path=IF_ONNX,
     )
 
+    # ---- 手工阈值（阈值-召回权衡实验；只改监督通道）----
+    if args.manual_threshold is not None:
+        mt = float(args.manual_threshold)
+        if not (0.0 < mt < 1.0):
+            raise SystemExit(f"--manual-threshold 必须在 (0,1) 内，收到 {mt}")
+        calibrated = supervised["threshold"]
+        supervised["threshold"] = mt
+        supervised["target_fpr"] = f"manual-{mt:g}"
+        supervised["actual_fpr_at_manual"] = float((sup_scores >= mt).mean())
+        supervised["manual_override"] = {
+            "value": mt,
+            "calibrated_threshold": calibrated,
+            "calibrated_target_fpr": args.fpr,
+            "note": "手工阈值，未走分位标定；数据面只读 threshold",
+        }
+        print(f"[thr] 手工阈值 {mt:g}（标定值 {calibrated:.6f} @{args.fpr}）；"
+              f"池上实际 FPR={supervised['actual_fpr_at_manual']*100:.3f}%")
+
     _af = supervised["actual_fpr"].get(args.fpr)
-    if _af is None:
+    if args.manual_threshold is not None:
+        _af = supervised.get("actual_fpr_at_manual", 0.0)
+    elif _af is None:
         # 非标准档位（例如把监督预算收紧到 0.4%）：actual_fpr 只留标准三档，
         # 这里退回"实际生效目标上的实测 FPR"，与 policy 里的字段同源。
         _af = supervised.get("actual_fpr_at_effective", 0.0)
@@ -825,6 +859,12 @@ def main():
         "fused_block_fpr_on_pool": fused_block_fpr,
         "effective_fused_fpr_on_pool": eff_union,
     }
+    if args.manual_threshold is not None:
+        # 手工阈值只用于「阈值-召回权衡」实验：预算记账（rules_block 里的
+        # nominal/sup_target）仍是原标定口径，不能拿它解释这个阈值的融合 FPR。
+        policy["manual_threshold"] = supervised["manual_override"]
+        policy["note"] = ("本策略为手工监督阈值实验件；rules 的预算记账沿用原标定口径，"
+                          "不要用 sup_target 解释本文件的融合 FPR。")
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(policy, f, ensure_ascii=False, indent=2)
     print(f"[policy] -> {args.out}")

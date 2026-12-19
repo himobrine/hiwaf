@@ -54,7 +54,7 @@ v2 的关键修复（v1 用子串计数 + 未归一化，导致正常英文长�
 
 | 文件 | 作用 |
 |---|---|
-| `features.py` | **v3 结构化特征（96 维；默认）** + 可选 128 维字符 3-gram 哈希；`version="v2"` 可复现 80 维 |
+| `features.py` | **v6 结构化特征（128 维；现役）**；`version="v2"/"v3"/"v4"/"v5"` 可复现历史契约（80/96/112 维起，特征只追加不改位）；可选 128 维字符 3-gram 哈希 |
 | `features_v1.py` | v1 特征（78 维），仅用于 A/B |
 | `dataset.py` | 合成请求数据（链路自检用） |
 | `realdata.py` | **旧语料加载器（2026-11 已失效）**：CSIC 2010 / HTTP Params / datacon 的路径与文件已删除；仅保留历史实现供旧脚本 import。**新代码请用 `realdata_waf.py`** |
@@ -82,12 +82,20 @@ v2 的关键修复（v1 用子串计数 + 未归一化，导致正常英文长�
 | `textsim.py` | 载荷**重复/同源判定**（数字掩码模板 + 字符 4-5gram 余弦 + 并查集聚类）；供审计与分组留出共用 |
 | `p0_audit.py` | **过拟合审计**（REALDATA §8.2）：泄漏 / 容量 / 切分方差三分量化 |
 | `p2_matrix.py` | **统一评估矩阵**（REALDATA §8.3）：配方 × 数据集 × 切分，含 CSIC 真实异常召回与 datacon OOD |
-| `thresholds.py` | **判定阈值标定 + 融合策略**（REALDATA §8.4/§9）：两通道各自标定（监督 `1-P(normal)` / 零日 `-avg_path_len`）-> `artifacts/decision_policy.json`；**代码级拒绝**含训练样本的校准池；可就地刷新 `testvec.json` 的判定期望值。**`--zero-day {on,off}` 默认 off**：零日通道 `zero_day_enabled=false` 时分数仍计算留证但**不参与融合**（不产生 alert，安全降级）；**`--zero-day-fpr F`** 可给零日单独设目标（如 `0.005`=0.5%，alert-only、不占阻断预算；缺省沿用 `--fpr`）。**`--out <tmp>`** 只写临时文件（控制台「预览」走这条路，绝不碰现役策略）；**`schema` = 结构兼容版本**（数据面据此拒绝不认识的策略结构），**`version` = 策略修订号**（每次重标定 +1，控制台据此回答"这条记录是哪版策略算的"）。**2026-11 语料**：`--pool file:artifacts/staging/waf2026/calibration_pool.jsonl` + `--train-keys .../training_keys.txt`（旧语料已删除，训练集无法重建，缺指纹会直接拒绝出策略）；`--xgb-onnx/--iforest-onnx/--xgb-meta` 可指向 staging 做预览 |
+| `thresholds.py` | **判定阈值标定 + 融合策略**（REALDATA §8.4/§9）：两通道各自标定（监督 `1-P(normal)` / 零日 `-avg_path_len`）-> `artifacts/decision_policy.json`；**代码级拒绝**含训练样本的校准池；可就地刷新 `testvec.json` 的判定期望值。**`--manual-threshold T`**（2026-12）手工指定监督阈值用于「阈值-召回权衡」实验：不做分位标定，写 `target_fpr=manual-<T>` 与 `actual_fpr_at_manual`，保留原档位，配合 `--out` 只写 staging 副本。**`--zero-day {on,off}` 默认 off**：零日通道 `zero_day_enabled=false` 时分数仍计算留证但**不参与融合**（不产生 alert，安全降级）；**`--zero-day-fpr F`** 可给零日单独设目标（如 `0.005`=0.5%，alert-only、不占阻断预算；缺省沿用 `--fpr`）。**`--out <tmp>`** 只写临时文件（控制台「预览」走这条路，绝不碰现役策略）；**`schema` = 结构兼容版本**（数据面据此拒绝不认识的策略结构），**`version` = 策略修订号**（每次重标定 +1，控制台据此回答"这条记录是哪版策略算的"）。**2026-11 语料**：`--pool file:artifacts/staging/waf2026/calibration_pool.jsonl` + `--train-keys .../training_keys.txt`（旧语料已删除，训练集无法重建，缺指纹会直接拒绝出策略）；`--xgb-onnx/--iforest-onnx/--xgb-meta` 可指向 staging 做预览 |
 | `p3_fusion.py` | **双通道融合评估**（REALDATA §8.4）：同池标定后比召回、跨池误报、旧阈值回代、零日通道迁移性 |
 | `train_xgboost.py` | 合成数据 XGBoost 训练（产物写 `*_synthetic*`，不覆盖正式产物） |
 | `train_iforest.py` | 合成数据 Isolation Forest 训练 + skl2onnx 导出（meta 写 `iforest_meta_synthetic.json`） |
 | `iforest_lean_onnx.py` | **零日通道精简 IF 导出**：`--data waf`（**2026-11 正式**：parquet 正常流量稳定桶训练，与校准留出互斥）/ `--data csic`（旧语料，已删除）/ `--data synthetic`（链路自检）/ `--data local`（真实本地良性）/ `--data upload`（控制台上传良性）；**`--trees N` + `--parent-model <iforest_model.joblib>`** warm start（树数必须大于父代）；单 `TreeEnsembleRegressor`，单样本 ~8us |
 | `learning_curve.py` | **学习曲线**记录/绘图（JSON + CSV + PNG），所有训练脚本共用 |
+| `arbiter_data.py` | **仲裁器数据层**（2026-12）：良性/攻击候选池加载、按请求指纹剔除训练集/校准池/testvec、按家族确定性三分切分（`sha1(family\|sha1\|salt)`，与文件顺序无关）；口径与 `realdata_waf.req_key` / `thresholds.req_key` 逐字一致 |
+| `mine_arbiter_data.py` | **挖掘分歧区（S1/S2）**：用现役 ONNX 给全部候选打分，保留 `active_score >= --score-min` 的良性/攻击样本，写 `artifacts/staging/arbiter_v1/arbiter_{train,calib,test}.jsonl` + `mining_report.json`（各家族×分数带计数、污染检查、标签冲突）；`--dry-run` 只统计 |
+| `train_arbiter.py` | **训练仲裁器（S3）**：v6 特征 + `binary:logistic`，只 `scale_pos_weight` 纠正不平衡、**不早停不重采样**（避免改变先验让共形失真）；导出 `arbiter.onnx` / `arbiter_meta.json`，并做 ONNX↔sklearn 自检 |
+| `calibrate_arbiter.py` | **共形标定 + 权衡曲面（S4/S5）**：在攻击标定集取 δ 分位（`p_attack <= q` 才放行，含有限样本修正），输出 `arbiter_card.json`：阈值×δ 曲面、**arbiter vs 按现役分单调 vs 随机**三基线、分族漏放、分域 FPR、D1 判定与 caveats |
+| `grokking_probe.py` | **Grokking 对照实验（S6）**：极简 numpy MLP（AdamW+L2）；A 合成稀疏奇偶（规则可学）、B 真数据同分布、C 未见攻击族；按"训练到 99% 后是否出现突跳"判 grokking，防止把缓慢漂移误判成相变 |
+| `decide_threshold.py` | **融合口径的阈值决策**：全量候选（不只看分歧区）+ 现役 ONNX 打分 + **Rust 权威规则回放**，对每个候选阈值算 `规则 OR 监督` 的融合 FPR / 召回 / 分域 FPR / 分族召回；按"预算 + 分域不回归（小样本域给 1 条容差）"选点，输出 `threshold_decision*.json`（含被拒原因与规则归因）；`--rules` 可指向候选规则集 |
+| `fix_dom_sink_rules.py` | **规则误报定向修补（候选件）**：`#` 注释、SQL 函数名、DOM sink 赋值形态 4 条规则的收窄 + `innerHTML='<b>…'` 补漏；用 Rust 回放在全部良性/攻击池上验证"良性阻断降、攻击阻断不降"；带正则漂移护栏（现役正则变了就拒绝打补丁）与 `NOT_PATCHED` 理由；**不改现役规则集** |
+| `test_arbiter.py` | 仲裁器与规则修补回归（22 项）：指纹口径与 `realdata_waf`/`thresholds` 逐字一致、三分切分确定性、共形小样本不出阈值/覆盖率、放行规则不越漏放预算、grokking 判据能区分突跳/漂移/同步泛化、规则补丁的漂移护栏（现役正则既非补丁前也非补丁后 => 拒绝执行） |
 | `eval_http_params.py` | HTTP Params 上的多分类评估（每类 P/R/F1 + 混淆矩阵 + FPR 预算） |
 | `eval_csic.py` | CSIC 上的零日评估（IF 只用正常样本训练，含去偏子集对比） |
 | `exp_hardneg.py` | **困难良性负样本对照实验**（证明误报瓶颈是 OOD，见 REALDATA §8） |
@@ -343,7 +351,7 @@ py -3.10 p8_proxy_e2e.py
    重启条件：拿到真实本地良性流量重训 IF 后，`thresholds.py --zero-day on` + `export_testvec.py` + Rust 门禁三件套一起重跑。
 5. 重新校准零日指标口径（分误报预算），不要沿用单点 >70%。
 6. 锁定版本、建立 venv 可复现环境。
-7. CI：把 200×80 逐位特征比对与模型/判定一致性做成回归门禁（Linux 侧用数值容差）。
+7. CI：把 205×128 逐位特征比对与模型/判定一致性做成回归门禁（Linux 侧用数值容差）。
 8. **datacon2025 只做链路自检**：`reportable: false` 已写进 `datacon_report.json` / `p6_body_ablation.json`
    （n=100 的召回率置信区间宽到无意义）。OOD 评估改用 CSIC 2010 + CIC-IDS2017，
    100 条只回答"能不能检出"，不报任何"率"。

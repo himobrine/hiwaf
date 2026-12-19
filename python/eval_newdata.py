@@ -67,6 +67,36 @@ def _session(path: str):
     return ort.InferenceSession(path, so, providers=["CPUExecutionProvider"])
 
 
+def _feature_extractor(xgb_onnx: str):
+    """按**模型实际输入维度**选特征版本，别写死 80 维。
+
+    历史坑：本脚本曾写死 `FeatureExtractor()`（当时默认 v2/80）+ `assert 80`，
+    模型升到 v6/128 后整脚本直接 AssertionError —— 评估入口比模型先死。
+    以 `xgboost_meta.json.features_version` 优先，其次用 ONNX 输入维度反推。
+    """
+    ver = None
+    try:
+        with open(os.path.join(ART, "xgboost_meta.json"), "r", encoding="utf-8") as f:
+            ver = json.load(f).get("features_version")
+    except (OSError, ValueError):
+        ver = None
+    sess = _session(xgb_onnx)
+    dim = int(sess.get_inputs()[0].shape[1])
+    if ver:
+        fx = FeatureExtractor(version=ver)
+    else:
+        cand = [v for v in ("v6", "v5", "v4", "v3", "v2")
+                if len(FeatureExtractor(version=v).names) == dim]
+        if not cand:
+            raise SystemExit(f"无法用任何特征版本匹配 ONNX 输入维度 {dim}")
+        fx = FeatureExtractor(version=cand[0])
+        ver = cand[0]
+    if len(fx.names) != dim:
+        raise SystemExit(f"特征版本 {ver} 维度 {len(fx.names)} != ONNX 输入 {dim}")
+    print(f"[fx] 特征版本 {ver}（{dim} 维）")
+    return fx
+
+
 def _iforest_scores(sess, X) -> np.ndarray:
     iname = sess.get_inputs()[0].name
     out = []
@@ -144,8 +174,7 @@ def main() -> None:
     print(f"[policy] v{policy.get('version')}  zero_day={thr_if:.6f} "
           f"supervised={thr_xgb:.6f}  zero_day_enabled={policy.get('zero_day_enabled')}")
 
-    fx = FeatureExtractor()
-    assert len(fx.names) == 80, len(fx.names)
+    fx = _feature_extractor(args.xgb)
 
     fur_test = _load_jsonl(args.fur_test)
     fur_norm = [r for r in fur_test if r["label"] == 0]
