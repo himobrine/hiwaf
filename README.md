@@ -104,48 +104,50 @@ flowchart LR
 ```
 
 **为什么判定代码只有一份**：`rust/` 是 lib `waf_ai_proto` + bin 门禁，`proxy/` 通过 path 依赖复用
-同一份 `features.rs` / `decision.rs`。复制一份判定逻辑会让 200×80 逐位一致的门禁失去意义。
+同一份 `features.rs` / `decision.rs`。复制一份判定逻辑会让 205×128 逐位一致的门禁失去意义。
 
 ## 当前状态
 
-> 以下为 2026-11-16 的现役产物（监督「加训 g6_sup_fur1n4（cmdi 形态对齐）」+ 零日
-> 「g5_if」，由 `traindata/` 2026-11 全量语料**全量重训**）。**唯一事实来源是
-> `python/artifacts/decision_policy.json`**，本表只是快照。
+> 以下为 2026-12-19 的现役产物（**规则误报修补 + 监督阈值 manual-0.2**）。**唯一事实来源是
+> `python/artifacts/decision_policy.json`**，本表只是快照；评估过程与数字出处见
+> [`ARBITER_EVALUATION.md`](ARBITER_EVALUATION.md) 与 [`REALDATA_EVALUATION.md`](REALDATA_EVALUATION.md)。
 
 | 项 | 值 |
 |---|---|
-| 策略版本 | **v30** |
-| 监督通道 | XGBoost **g6_sup_fur1n4**（登记 `XGBoost g5`，800 轮 × 5 类 = 4000 棵树），sha `ddd54ebc29469208` |
-| 监督阈值 | `0.007701` @ 监督目标 FPR **0.400%**（池上实测 0.400%） |
-| 零日通道 | IForest **g5_if**（登记 `IForest g5`，225 棵树，全量重训），sha `2ae506b521152f31` |
-| 零日阈值 | `-7.112238` @ 目标 FPR **1%**（与监督档位独立，同 12k 池标定） |
-| 零日开关 | `zero_day_enabled = true`（**仅告警、不阻断**；官方 12k 留出 FPR 1.00%、FUR-API 正常流量 FPR 0.92%） |
-| 现役规则集 | **91 条 / 41 条 block**，sha `5425465fd0085457` |
-| 校准池 | 12,000 条去污染良性留出（与训练集交集 0，训练指纹 303,581 条） |
-| 融合阻断 FPR | **0.658%**（监督 0.400% + 规则 0.258%） |
-| exploit 召回 | **97.09%**（该评估集上限：剩余 5 条无信号占位符） |
-| FUR-API 正常流量误报 | **0.92%**（982 条；v28 为 0.61%，两者都在 6–9 条的噪声内） |
-| 采集器 | 切换后需重启才加载新模型（控制台显示 `pending_restart`） |
+| 策略版本 | **v73** |
+| 监督通道 | XGBoost `xgboost_v20261015_001.onnx`（特征 **v6 / 128 维**，400 轮 × 5 类 = 2000 棵树），sha `ad375a2e806240b5` |
+| 监督阈值 | `0.20`（manual；12k 池实测 FPR **0.158%**） |
+| 零日通道 | IForest `iforest_lean_v20261015_001.onnx`（225 棵树），sha `891f2c334a117c72` |
+| 零日阈值 | `-8.036291` @ 目标 FPR **0.5%**（12k 池实测 0.50%，与监督档位独立） |
+| 零日开关 | `zero_day_enabled = true`（**仅告警、不阻断**） |
+| 现役规则集 | **146 条 / 94 条 block**，sha `f9930a2dbee37e83`（2026-12-19 误报修补后） |
+| 校准池 | 12,000 条去污染良性留出（与训练集交集 0，训练指纹 292,177 条） |
+| 融合阻断 FPR | **0.292%**（监督 0.158% + 规则 0.133%） |
+| 融合告警率 | **0.658%**（含零日告警；零日不阻断） |
+| exploit 召回 | **74.42%**（172 条 HTTP PoC @0.2；旧阈值 0.42 为 66.28%） |
+| FUR-API 正常流量误报 | 监督 **0.10%**（982 条）；零日通道 2.14%（跨分布漂移，见下） |
+| 采集器 | 换**模型**需重启；只换**阈值/规则**按 `--reload-interval`（默认 5s）热重载，看指标里的 `rules_active_sha1_16` |
 
-门禁（`rust/` 一致性 harness，2026-11-16 `switch#17` 实跑，全部通过）：
+门禁（`rust/` 一致性 harness，2026-12-19 实跑，全部通过）：
 
 | 校验项 | 结果 |
 |---|---|
-| Rust 特征 vs Python v2 | **逐位一致**，200×80 全 0 差异 |
-| XGBoost 推理 vs sklearn / onnxruntime | max\|diff\| ≈ 1.19e-7 / 3.58e-7，argmax 200/200 |
-| IForest 推理 | max\|diff\| ≈ 3.8e-6 |
-| TreeSHAP vs `pred_contribs` | max\|diff\| ≈ 1.53e-5 |
+| Rust 特征 vs Python v6 | **逐位一致**，205×128 全 0 差异 |
+| XGBoost 推理 vs sklearn / onnxruntime | max\|diff\| ≈ 1.19e-7 / 1.79e-7，argmax 205/205 |
+| IForest 推理 | max\|diff\| ≈ 4.77e-6 |
+| TreeSHAP vs `pred_contribs` | max\|diff\| ≈ 1.00e-5 |
 | 阈值交叉核对 | 0.000e0（policy vs testvec，监督与零日两通道） |
-| 融合动作一致性 | 200/200 |
+| 融合动作一致性 | 205/205（含规则通道标记一致性） |
 
-单请求延迟（release，i5-12500H；**g6 4000 棵树实测，2026-11-16**）：
-判定路径 **allow p50 ≈ 0.22 ms / p99 ≈ 0.48 ms**（不算 TreeSHAP），
-alert/block **p50 ≈ 4.3 ms / p99 ≈ 4.9 ms**（单类 TreeSHAP）。
+单请求延迟（release，i5-12500H，**2000 棵树实测，2026-12-19**）：
+判定路径 **allow p50 ≈ 0.11 ms / p99 ≈ 0.20 ms**（不算 TreeSHAP），
+alert/block **p50 ≈ 2.40 ms / p99 ≈ 2.74 ms**（单类 TreeSHAP）；
+端到端（特征 + 双通道 + SHAP）p50 ≈ 9.08 ms / p99 ≈ 10.10 ms。
 
 零日通道（2026-11 语料 + FUR-API）：g3 = CSIC-IF 125 棵 warm start 到 200 棵；g4 再 +25 棵，
-并入 FUR-API `train.csv` 的 18,144 条去重良性（`--upload-mode add`），**目标 FPR 0.5%（alert-only）**；
-g5 改为**全量重训 225 棵**（220,768 条良性，含 FUR 18,119），目标 FPR 1%（alert-only）。
-当前官方 12k 留出 FPR **0.50%**、FUR-API test 正常流量 FPR **0.30%**（A/B 见
+并入 FUR-API `train.csv` 的 18,144 条去重良性（`--upload-mode add`）；g5 改为**全量重训 225 棵**
+（220,768 条良性，含 FUR 18,119），目标 FPR **0.5%**（alert-only）。
+当前官方 12k 留出 FPR **0.50%**、FUR-API test 正常流量 FPR **2.14%**（跨分布漂移，A/B 见
 [`REALDATA_EVALUATION.md`](REALDATA_EVALUATION.md)）。零日只产生 alert、不阻断；
 档位可用 `thresholds.py --zero-day-fpr` 或控制台「零日目标 FPR」单独调整。
 
@@ -268,11 +270,15 @@ netstat -ano -p tcp | findstr LISTENING
 
 `traindata/`（数据集）、`console.db`、日志、上传件等运行态与大文件都在 `.gitignore` 里。
 
-**仓库自带预置模型产物（v28 策略）**：两个现役 ONNX、零日 warm start 训练件，以及
+**仓库自带预置模型产物**：两个现役 ONNX、零日 warm start 训练件，以及
 `python/artifacts/models/` 下的代次快照（含血缘清单 `registry_seed.json`）。
 克隆后直接启动控制台即可看到模型在跑、代次树完整，**不需要先训练**。
 预置代次清单的校验规则见 [`python/artifacts/PRESET.md`](python/artifacts/PRESET.md)；
 要复现、增量训练或换成自己的数据，再按 [`SETUP.md`](SETUP.md) 走一遍。
+
+> 2026-12-19 只改了两样：**规则集收窄**（146 条 / 94 block，sha `f9930a2d`）与
+> **监督阈值降到 0.2**（策略 v73）。**模型 ONNX 未变**，所以不需要重新训练或换代次；
+> 采集器会按 `--reload-interval` 热重载策略与规则。
 
 > 2026-11-16 切到 v28/v30 的三代（监督 `gen-0004` `87f851e0…`、`gen-0005` `ddd54ebc…`，
 > 零日 `gen-0005` `2ae506b5…`）已随仓库发布：`.gitignore` 已放行、`registry_seed.json`
@@ -341,6 +347,7 @@ python export_testvec.py && python export_shap_ref.py
 | [`web/README.md`](web/README.md) | 前端页面、刷新策略、红线 |
 | [`ENGINEERING_PLAN.md`](ENGINEERING_PLAN.md) | 工程阶段与风险项状态（S1–S15） |
 | [`REALDATA_EVALUATION.md`](REALDATA_EVALUATION.md) | 真实数据评估日志：误报根因、阈值口径、所有数字的出处 |
+| [`ARBITER_EVALUATION.md`](ARBITER_EVALUATION.md) | 放行仲裁器（PRD 白基线）评估 + 融合口径阈值决策 + Grokking 对照实验结论 |
 | [`AI_FEASIBILITY_REPORT.md`](AI_FEASIBILITY_REPORT.md) | AI 方案可行性（历史报告，结论已被真实数据修正） |
 | [`prd.md`](prd.md) | 产品需求（需求源，含实现状态横幅） |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | 第三方组件与数据许可 |

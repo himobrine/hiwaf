@@ -278,7 +278,7 @@ py -3.10 export_shap_ref.py    :: -> shap_ref.json（TreeSHAP oracle）
 ## 7. 第五步：构建并验证 Rust 数据面
 
 Rust 侧 = **lib `waf_ai_proto` + bin `waf-ai-proto`**；`proxy/` 通过 path 依赖它。
-**判定逻辑只有这一处，禁止复制**（复制会让 200×80 逐位一致的门禁失效）。
+**判定逻辑只有这一处，禁止复制**（复制会让 205×128 逐位一致的门禁失效）。
 
 ```bat
 cd rust
@@ -294,13 +294,13 @@ call build.bat run --release
 
 | 校验项 | 期望 |
 |---|---|
-| Rust 特征 vs Python v2 | **逐位一致** 200×80 全 0 差异 |
-| XGBoost 推理 vs onnxruntime | max\|diff\| ≈ **4.17e-7**，argmax **200/200** |
-| IForest 推理 | max\|diff\| ≈ **5.72e-6** |
-| TreeSHAP vs `pred_contribs` | max\|diff\| ≈ **8.11e-6** |
+| Rust 特征 vs Python v6 | **逐位一致** 205×128 全 0 差异 |
+| XGBoost 推理 vs onnxruntime | max\|diff\| ≈ **1.19e-7**，argmax **205/205** |
+| IForest 推理 | max\|diff\| ≈ **4.77e-6** |
+| TreeSHAP vs `pred_contribs` | max\|diff\| ≈ **1.0e-5** |
 | 阈值交叉核对 | **0.000e0** |
-| 融合动作一致性 | **200/200** |
-| e2e 延迟（g2 4000 树，2026-11-11） | allow p50 ≈ 0.07ms / p99 ≈ 0.15ms（不算 SHAP）；alert/block p50 ≈ 0.35ms / p99 ≈ 0.59ms |
+| 融合动作一致性 | **205/205** |
+| e2e 延迟（2000 棵树，2026-12-19） | allow p50 ≈ 0.11ms / p99 ≈ 0.20ms（不算 SHAP）；alert/block p50 ≈ 2.40ms / p99 ≈ 2.74ms |
 
 ---
 
@@ -375,12 +375,12 @@ Windows 上监听 80/443 需要管理员权限；**系统防火墙放行需自�
 注释注入的覆盖（含 POST 表单体）：`sqli_comment_tail` 的正则是 `(--|#|/\*)\s*$`
 （要求注释符在**文本结尾**），只能覆盖 GET 的 `?id=1'--+`。POST 表单体后面还有
 `&submit=Submit`，为此补了一条 `custom_sqli_quote_comment`：
-`(?i)['"]\s*(?:--|#|/\*)`，`scopes=["full"]`，`action=block`，不要求注释符在结尾。
-它走的是**同一条人工通道**（建规则 → 启用编译 → 三关校验 → 人工确认合格 → `rule_promote`），
-标定时在真实良性池 `csic_norm_holdout(6000)+local_benign(190)` 上 **0 命中**、
-攻击池命中 724/25119，占用阻断预算 Wilson 上界 0.062%（cap 0.3%），
-`sup_target_fpr` 由 1.0% 收紧到 0.936%。现役规则集 **91 条 / 41 block**，
-sha1_16 = `5425465fd0085457`（阻断误报预算 0.06398%）。因此 `id=1'--+&submit=Submit`
+`(?i)['"]\s*(?:--|/\*|#(?:['"]|\s|\{|\(|$))`，`scopes=["full"]`，`action=block`，
+不要求注释符在结尾；`#` 只有后面是引号/空白/`{`/`(`/结尾才算注释（2026-12-19 收窄，
+排除 JS 的 `'#about'` / `'#/'`，保留 `"#{...}"` 模板注入）。
+现役规则集 **146 条 / 94 block**，sha1_16 = `f9930a2dbee37e83`；
+规则通道阻断误报实测 0.1333%、Wilson95 上界 0.2165%，监督阈值取 manual-0.2，
+融合阻断 FPR 0.292%（预算 1%）。因此 `id=1'--+&submit=Submit`
 现在由规则直接 403，不依赖模型阻断，也就不必为了它重新打开模型阻断（那会带回上面的 GET 误报）。
 
 **nginx 前置（可选）**：客户端仍访问 80，nginx 把请求转给采集器，采集器再转给后端。

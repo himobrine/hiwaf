@@ -134,9 +134,11 @@ call build.bat run --release -- ^
 
 注释注入（含 POST 表单体）：`sqli_comment_tail` 的 `(--|#|/\*)\s*$` 要求注释符在文本结尾，
 只覆盖 GET 的 `?id=1'--+`；POST `id=1'--+&submit=Submit` 由 `custom_sqli_quote_comment`
-（`(?i)['"]\s*(?:--|#|/\*)`，scope=`full`，`action=block`）覆盖。该规则经三关校验
-（良性池 0/6190、攻击池 724/25119）与人工确认后由 `rule_promote` 落盘，
-现役规则集 91 条 / 41 block，sha1_16 `5425465fd0085457`（阻断误报预算 0.06398%）。
+（2026-12-19 收窄后：`(?i)['"]\s*(?:--|/\*|#(?:['"]|\s|\{|\(|$))`，scope=`full`，
+`action=block`）覆盖 —— `#` 只有后面是引号/空白/`{`/`(`/结尾才算 MySQL 注释，
+既排除 JS 的 `'#about'` / `'#/'`，又保住 Solr 的 `"#{...}"` 模板注入。
+现役规则集 **146 条 / 94 block**，sha1_16 `f9930a2dbee37e83`
+（规则阻断误报实测 0.1333%，Wilson95 上界 0.2165%）。
 
 **IP 黑白名单（判定前先过）**：采集器每轮热重载都会读 `python/artifacts/ip_lists.json`，
 顺序固定为 **白名单 → 黑名单 → 规则/模型**：
@@ -303,7 +305,7 @@ nginx/Caddy 终止 TLS 后转 HTTP 给采集器，否则只能看到 CONNECT 元
 
 `rust/` 现在同时产出 lib（`waf_ai_proto`）与 bin（`waf-ai-proto` 门禁程序），
 本代理通过 path 依赖复用同一份 `features.rs` / `decision.rs`。**复制一份判定逻辑是禁止的**
-—— 复制必然漂移，200×80 逐位门禁也就失去意义。
+—— 复制必然漂移，205×128 逐位门禁也就失去意义。
 
 ## 怎么拿到"真实的攻击 body"（对应 §8.7.2 的决策）
 

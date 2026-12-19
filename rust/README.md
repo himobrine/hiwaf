@@ -19,13 +19,13 @@
 | 验证项 | 结果 |
 |---|---|
 | `ort` 加载 ONNX（XGBoost + 精简 IForest） | ✅ MSVC 工具链，`download-binaries` 预编译静态库，无需手工编译 ORT |
-| Rust 特征提取 vs Python `features.py` **v2** | ✅ **逐位一致**（200×80 全为 0 差异；100 合成 + 100 真实请求） |
-| XGBoost 推理 vs Python onnxruntime | ✅ max\|diff\| = **4.17e-7**，argmax 一致率 **200/200** |
-| IForest 推理 vs Python onnxruntime | ✅ max\|diff\| = **5.7e-6** |
-| **TreeSHAP 可解释性** vs XGBoost 原生 `pred_contribs` | ✅ max\|diff\| = **8.1e-6** |
+| Rust 特征提取 vs Python `features.py` **v6** | ✅ **逐位一致**（205×128 全为 0 差异；100 合成 + 100 真实 + 5 头部注入） |
+| XGBoost 推理 vs Python onnxruntime | ✅ max\|diff\| = **1.19e-7**，argmax 一致率 **205/205** |
+| IForest 推理 vs Python onnxruntime | ✅ max\|diff\| = **4.77e-6** |
+| **TreeSHAP 可解释性** vs XGBoost 原生 `pred_contribs` | ✅ max\|diff\| = **1.0e-5** |
 | TreeSHAP 自洽性 `Σφ = raw margin` | ✅ max\|diff\| = 1.24e-5 |
-| **决策规则：双通道 + 融合（S7）** | ✅ 原型已实现并校验：`rust/src/decision.rs` 读 `artifacts/decision_policy.json`（由 `python/thresholds.py` 生成），监督 `score = 1-P(normal)`、零日 `score = -avg_path_len` 各自与标定阈值比较，融合为 **block/alert/allow**；**`argmax` 降级为攻击类型归类**。校验：两通道 score 差 **1.19e-7 / 5.7e-6**、标记 **200/200**、**融合动作 200/200**、策略↔testvec 阈值差 0（断言）。**生产数据面接线后须用本地留出流量重标定。** |
-| **规则通道融合（FUSION_3）** | ✅ `decision.rs` 同时解析 `rules` 块（`enabled` / `min_weight_to_block` / `ruleset_sha1_16` / `n_rules` / `n_block_rules`）；规则权重和 ≥ 阻断线 → **block**，有命中但不够线 → **alert**。策略自相矛盾（`fusion.policy=FUSION_3` 但 `rules.enabled=false`，或反之）直接拒绝加载；规则集指纹与磁盘不一致时规则证据按 0 处理（只少拦不误拦）。现役 91 条 / 41 block。 |
+| **决策规则：双通道 + 融合（S7）** | ✅ 原型已实现并校验：`rust/src/decision.rs` 读 `artifacts/decision_policy.json`（由 `python/thresholds.py` 生成），监督 `score = 1-P(normal)`、零日 `score = -avg_path_len` 各自与标定阈值比较，融合为 **block/alert/allow**；**`argmax` 降级为攻击类型归类**。校验：两通道 score 差 **1.19e-7 / 4.77e-6**、标记 **205/205**、**融合动作 205/205**、策略↔testvec 阈值差 0（断言）。**生产数据面接线后须用本地留出流量重标定。** |
+| **规则通道融合（FUSION_3）** | ✅ `decision.rs` 同时解析 `rules` 块（`enabled` / `min_weight_to_block` / `ruleset_sha1_16` / `n_rules` / `n_block_rules`）；规则权重和 ≥ 阻断线 → **block**，有命中但不够线 → **alert**。策略自相矛盾（`fusion.policy=FUSION_3` 但 `rules.enabled=false`，或反之）直接拒绝加载；规则集指纹与磁盘不一致时规则证据按 0 处理（只少拦不误拦）。现役 **146 条 / 94 block**，sha `f9930a2d`。 |
 | **判定策略的标定池守卫** | ✅ 由 `python/thresholds.py` 代码级拒绝含训练样本的校准池（实测：合法池通过、`payload_train` 池 100% 重叠被拒） |
 | **产物错配检测（防"文档≠产物"）** | ✅ `main.rs` 断言策略里的产物名 = 实际加载文件名，且零日阈值与 `iforest_meta.json` 训练记录一致（本轮真出现过 canonical IF 是合成产物训练的 bug） |
 
@@ -229,4 +229,4 @@ v2 的改动：词边界匹配、强/弱关键词分层、按 token 数归一化
    → 布尔特征偏差 1.0。
 
 结论：`features.rs` 的 `push!` 顺序必须与 Python `_base_names()` **逐项对齐**；
-CI 必须包含 200×80 的逐位比对，它正是这次唯一可靠地发现问题的机制。
+CI 必须包含 205×128 的逐位比对，它正是这次唯一可靠地发现问题的机制。

@@ -1,14 +1,18 @@
-# 预置模型产物（v30）
+# 预置模型产物（模型代次快照；判定口径见策略 v73）
 
 本目录下的模型**随仓库发布**，克隆后无需训练即可启动控制台并看到完整代次树。
 唯一的判定事实来源仍是 [`decision_policy.json`](decision_policy.json)；本文件只是快照说明。
+
+> **2026-12-19 追加**：策略已推进到 **v73**（监督阈值 manual-0.2），规则集
+> **146 条 / 94 block**（sha `f9930a2d`）。**模型 ONNX 未变**，所以本文件里的代次
+> 与血缘不需要重导；下表 SHA 以磁盘文件实测为准（与 policy 记录一致）。
 
 ## 1. 现役槽位（数据面按固定文件名加载）
 
 | 通道 | 文件 | SHA1 前 16 | 大小 |
 |---|---|---|---|
-| 监督 | `xgboost_v20261015_001.onnx` | `ddd54ebc29469208` | 8.23 MB |
-| 零日 | `iforest_lean_v20261015_001.onnx` | `2ae506b521152f31` | 0.51 MB |
+| 监督 | `xgboost_v20261015_001.onnx` | `ad375a2e806240b5` | 8.23 MB |
+| 零日 | `iforest_lean_v20261015_001.onnx` | `891f2c334a117c72` | 0.51 MB |
 | 零日 warm start 训练件 | `iforest_model.joblib` | —（sklearn 产物，不参与推理） | 1.62 MB |
 
 监督通道的 TreeSHAP 还需要 `xgb_trees.json`（与 ONNX 同源、同一个 booster）；
