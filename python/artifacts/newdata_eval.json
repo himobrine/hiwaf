@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-11-15 16:52:39",
+  "generated_at": "2026-12-19 14:54:23",
   "policy": {
-    "version": 23,
+    "version": 73,
     "schema": 2,
-    "zero_day_threshold": -6.804936408996582,
-    "supervised_threshold": 0.0029487628489732742,
+    "zero_day_threshold": -8.036291122436523,
+    "supervised_threshold": 0.2,
     "zero_day_enabled": true
   },
   "datasets": {
-    "fur_test_normal": 984,
-    "fur_test_anomaly": 137,
+    "fur_test_normal": 982,
+    "fur_test_anomaly": 133,
     "exploit_http": 172,
     "exploit_by_label": {
       "xss": 51,
@@ -21,62 +21,22 @@
   "zero_day": {
     "live": {
       "artifact": "artifacts\\iforest_lean_v20261015_001.onnx",
-      "threshold": -6.804936,
-      "fur_normal_fpr": 0.0051,
-      "fur_anomaly_detect_rate": 0.2117,
-      "exploit_recall": 0.0814,
+      "threshold": -8.036291,
+      "fur_normal_fpr": 0.0214,
+      "fur_anomaly_detect_rate": 0.2707,
+      "exploit_recall": 0.4302,
       "exploit_by_class": {
         "sqli": {
           "n": 11,
-          "recall_at_policy_threshold": 0.0
+          "recall_at_policy_threshold": 0.0909
         },
         "xss": {
           "n": 51,
-          "recall_at_policy_threshold": 0.0392
+          "recall_at_policy_threshold": 1.0
         },
         "cmdi": {
           "n": 89,
-          "recall_at_policy_threshold": 0.1236
-        },
-        "traversal": {
-          "n": 21,
-          "recall_at_policy_threshold": 0.0476
-        }
-      },
-      "fur_normal_score_quantiles": {
-        "p50": -8.8512,
-        "p90": -7.5794,
-        "p95": -7.3431,
-        "p99": -6.6171
-      },
-      "official_holdout_score_quantiles": {
-        "p50": -11.4158,
-        "p90": -10.3466,
-        "p95": -9.6078,
-        "p99": -5.8585
-      },
-      "threshold_for_1pct_fpr_on_fur": -6.9982,
-      "threshold_for_5pct_fpr_on_fur": -7.3431,
-      "threshold_for_1pct_fpr_on_official": -7.2839
-    },
-    "staged": {
-      "artifact": "artifacts\\staging\\fur_api_add\\model\\model.onnx",
-      "threshold": -6.804936,
-      "fur_normal_fpr": 0.003,
-      "fur_anomaly_detect_rate": 0.1679,
-      "exploit_recall": 0.0698,
-      "exploit_by_class": {
-        "sqli": {
-          "n": 11,
-          "recall_at_policy_threshold": 0.0
-        },
-        "xss": {
-          "n": 51,
-          "recall_at_policy_threshold": 0.0392
-        },
-        "cmdi": {
-          "n": 89,
-          "recall_at_policy_threshold": 0.1124
+          "recall_at_policy_threshold": 0.2472
         },
         "traversal": {
           "n": 21,
@@ -84,35 +44,37 @@
         }
       },
       "fur_normal_score_quantiles": {
-        "p50": -8.9454,
-        "p90": -7.6088,
-        "p95": -7.37,
-        "p99": -6.7067
+        "p50": -10.147,
+        "p90": -8.6532,
+        "p95": -8.3012,
+        "p99": -7.2401
       },
       "official_holdout_score_quantiles": {
-        "p50": -11.8592,
-        "p90": -10.6839,
-        "p95": -9.9618,
-        "p99": -5.9371
+        "p50": -15.7416,
+        "p90": -13.5471,
+        "p95": -12.1157,
+        "p99": -7.027
       },
-      "threshold_for_1pct_fpr_on_fur": -6.9636,
-      "threshold_for_5pct_fpr_on_fur": -7.37,
-      "threshold_for_1pct_fpr_on_official": -7.4112
+      "threshold_for_1pct_fpr_on_fur": -7.8386,
+      "threshold_for_5pct_fpr_on_fur": -8.3012,
+      "threshold_for_1pct_fpr_on_official": -8.3879,
+      "exploit_recall_at_1pct_fur_fpr": 0.3953,
+      "fur_anomaly_detect_at_1pct_fur_fpr": 0.2256
     }
   },
   "supervised": {
     "live": {
       "artifact": "artifacts\\xgboost_v20261015_001.onnx",
-      "threshold": 0.002949,
-      "fur_normal_fpr": 0.6535,
-      "fur_anomaly_detect_rate": 0.8832,
-      "exploit_recall": 0.9826,
-      "exploit_argmax_acc": 0.8779,
+      "threshold": 0.2,
+      "fur_normal_fpr": 0.001,
+      "fur_anomaly_detect_rate": 0.5038,
+      "exploit_recall": 0.7442,
+      "exploit_argmax_acc": 0.593,
       "exploit_by_class": {
         "sqli": {
           "n": 11,
           "recall_at_policy_threshold": 1.0,
-          "argmax_acc": 0.8182
+          "argmax_acc": 0.9091
         },
         "xss": {
           "n": 51,
@@ -121,21 +83,55 @@
         },
         "cmdi": {
           "n": 89,
-          "recall_at_policy_threshold": 0.9663,
-          "argmax_acc": 0.7978
+          "recall_at_policy_threshold": 0.5169,
+          "argmax_acc": 0.2472
         },
         "traversal": {
           "n": 21,
-          "recall_at_policy_threshold": 1.0,
-          "argmax_acc": 0.9524
+          "recall_at_policy_threshold": 0.9524,
+          "argmax_acc": 0.9048
         }
       },
       "fur_normal_score_quantiles": {
-        "p50": 0.0893,
-        "p90": 0.9968,
-        "p95": 0.9988,
-        "p99": 0.9999
-      }
+        "p50": 0.0,
+        "p90": 0.0001,
+        "p95": 0.0003,
+        "p99": 0.1991
+      },
+      "threshold_for_1pct_fpr_on_fur": 0.0029,
+      "exploit_argmax_confusion": {
+        "sqli": {
+          "normal": 1,
+          "sqli": 10,
+          "xss": 0,
+          "cmdi": 0,
+          "traversal": 0
+        },
+        "xss": {
+          "normal": 0,
+          "sqli": 0,
+          "xss": 51,
+          "cmdi": 0,
+          "traversal": 0
+        },
+        "cmdi": {
+          "normal": 62,
+          "sqli": 2,
+          "xss": 1,
+          "cmdi": 22,
+          "traversal": 2
+        },
+        "traversal": {
+          "normal": 2,
+          "sqli": 0,
+          "xss": 0,
+          "cmdi": 0,
+          "traversal": 19
+        }
+      },
+      "exploit_recall_at_1pct_fur_fpr": 0.9419,
+      "fur_anomaly_detect_at_1pct_fur_fpr": 0.5263,
+      "exploit_argmax_acc_at_1pct_fur_fpr": 0.6296
     }
   }
 }

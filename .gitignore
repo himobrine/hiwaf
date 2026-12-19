@@ -68,6 +68,8 @@ python/artifacts/switch_backup/
 python/artifacts/curves/
 # IP 黑白名单是运行期数据（真值在 console.db），不进仓库
 python/artifacts/ip_lists.json
+# testvec 的上一版备份（export_testvec.py --keep-legacy 产出）；历史版本在 git 里
+python/artifacts/testvec_legacy.json
 
 # 模型 / 数据集 / 抓包等二进制
 *.onnx

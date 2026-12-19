@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "ruleset_id": "authoritative-1793268769",
+ "ruleset_id": "authoritative-1793268769-fppatch1",
  "generated_at": 1793268769980,
  "decode": [
   "urlencoded",
@@ -1402,7 +1402,7 @@
   {
    "id": "custom_sqli_quote_comment",
    "name": "sqli_quote_comment",
-   "regex": "(?i)['\"]\\s*(?:--|#|/\\*)",
+   "regex": "(?i)['\"]\\s*(?:--|/\\*|#(?:['\"]|\\s|\\{|\\(|$))",
    "scopes": [
     "full"
    ],
@@ -1796,7 +1796,13 @@
     "qualification_note": "三关全过（CSIC 留出 + 本机良性 0 误报；攻击池 724 命中），用于补 POST 注释尾部缺口。",
     "action_requested": "block",
     "action_forced": null,
-    "breaker": null
+    "breaker": null,
+    "fp_patch": {
+     "patch_id": "dom_sink_and_hash_comment",
+     "old_regex": "(?i)['\"]\\s*(?:--|#|/\\*)",
+     "reason": "同上：收紧 `#` 注释判定，同时保住 `\"#{...}\"` 模板注入形态",
+     "source": "fix_dom_sink_rules.py（ARBITER_EVALUATION §9 误报归因）"
+    }
    }
   },
   {
@@ -25020,7 +25026,7 @@
   {
    "id": "custom_waf_sqli_009",
    "name": "[SQLI-009] 引号闭合注入",
-   "regex": "(?i)['\"]\\s*(?:or|and|union|--|#|;)\\b",
+   "regex": "(?i)['\"]\\s*(?:(?:or|and|union|;)\\b|--|/\\*|#(?:['\"]|\\s|\\{|\\(|$))",
    "scopes": [
     "query",
     "body"
@@ -25414,7 +25420,13 @@
     "qualification_note": null,
     "action_requested": "block",
     "action_forced": null,
-    "breaker": null
+    "breaker": null,
+    "fp_patch": {
+     "patch_id": "dom_sink_and_hash_comment",
+     "old_regex": "(?i)['\"]\\s*(?:or|and|union|--|#|;)\\b",
+     "reason": "`#` 只有后面是引号/空白/`{`/`(`/结尾才算 MySQL 注释（排除 '#about' / '#/'，保留 Solr `\"#{...}\"` 这类模板注入）",
+     "source": "fix_dom_sink_rules.py（ARBITER_EVALUATION §9 误报归因）"
+    }
    }
   },
   {
@@ -26220,7 +26232,7 @@
   {
    "id": "custom_waf_sqli_006",
    "name": "[SQLI-006] 字符串/编码函数探测",
-   "regex": "(?i)\\b(?:concat|concat_ws|group_concat|substring|substr|mid|char|ascii|hex|ord|length)\\s*\\(",
+   "regex": "(?i)(?:^|[^.\\w])(?:concat_ws|group_concat|concat|substring|substr|mid|char|ascii|hex|ord|length)\\s*\\(",
    "scopes": [
     "query",
     "body"
@@ -26615,7 +26627,13 @@
     "qualification_note": "真实 sqlmap 流量：命中已确认攻击事件且确认良性 0（在线证据）",
     "action_requested": "block",
     "action_forced": null,
-    "breaker": null
+    "breaker": null,
+    "fp_patch": {
+     "patch_id": "dom_sink_and_hash_comment",
+     "old_regex": "(?i)\\b(?:concat|concat_ws|group_concat|substring|substr|mid|char|ascii|hex|ord|length)\\s*\\(",
+     "reason": "要求函数名不被 `.` 前缀（排除 location.hash.substring(1) 这类 JS 调用）",
+     "source": "fix_dom_sink_rules.py（ARBITER_EVALUATION §9 误报归因）"
+    }
    }
   },
   {
@@ -29320,7 +29338,7 @@
   {
    "id": "xss_dom_write_sink",
    "name": "xss_dom_write_sink",
-   "regex": "(?i)\\b(?:document\\s*\\.\\s*(?:write|writeln)|(?:innerHTML|outerHTML|insertAdjacentHTML))\\s*\\(",
+   "regex": "(?i)\\b(?:document\\s*\\.\\s*(?:write|writeln)\\s*\\(|(?:innerHTML|outerHTML|insertAdjacentHTML)\\s*\\(|(?:innerHTML|outerHTML|insertAdjacentHTML)\\s*=\\s*['\\\"]?[^;]{0,40}<)",
    "scopes": [
     "query",
     "body"
@@ -29336,7 +29354,13 @@
     "overridden": true,
     "action_requested": "block",
     "action_forced": "block",
-    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏"
+    "note": "report10：DOM-sink 家族 / 路径形态 / UA XSS 缺口的确定性护栏",
+    "fp_patch": {
+     "patch_id": "dom_sink_and_hash_comment",
+     "old_regex": "(?i)\\b(?:document\\s*\\.\\s*(?:write|writeln)|(?:innerHTML|outerHTML|insertAdjacentHTML))\\s*\\(",
+     "reason": "原规则只认 `sink(` 调用形态；补上 `innerHTML='<b>…'` 这类**赋值式** DOM sink（要求 40 字符内出现 `<`，避免把纯文本赋值当攻击）",
+     "source": "fix_dom_sink_rules.py（ARBITER_EVALUATION §9 误报归因）"
+    }
    }
   },
   {
