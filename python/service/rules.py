@@ -32,9 +32,9 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
-from . import config, db, rules_dsl
+from . import config, db, rules_dsl, weight_levels
 
-DEFAULT_MIN_WEIGHT_TO_BLOCK = 1.0
+DEFAULT_MIN_WEIGHT_TO_BLOCK = weight_levels.BLOCK_LINE
 
 #: 合格判据里"在线确认攻击"的最小条数（人工确认的才算）。
 MIN_ONLINE_CONFIRMED_ATTACKS = 1
@@ -417,7 +417,11 @@ def mined_merged(online: Optional[Dict[str, Dict[str, Any]]] = None,
             "source": "mined",
             "kind": "detector",
             "severity": _severity_of(str(rid)),
-            "weight": float(r.get("weight") or 1.0),
+            "weight": weight_levels.normalize_weight(
+                r.get("weight"),
+                severity=_severity_of(str(rid)),
+                action=("alert" if (not proven or br) else (stored_action or "alert")),
+            ),
             "scopes": ["full"],          # p7 锚点只在 full 下可复现
             "action": "alert" if (not proven or br) else (stored_action or "alert"),
             "action_requested": stored_action or "alert",
@@ -491,6 +495,9 @@ def merged(with_online: bool = True) -> Dict[str, Any]:
         "actions": list(rules_dsl.ACTIONS),
         "severities": list(rules_dsl.SEVERITIES),
         "kinds": list(rules_dsl.KINDS),
+        "weight_levels": list(weight_levels.WEIGHT_LEVELS),
+        "weight_tier_labels": dict(weight_levels.TIER_LABELS),
+        "block_line": weight_levels.BLOCK_LINE,
         "notes": {
             "enable_semantics": "「启用」= 让它参与判定（只告警）；「合格」= 人工确认后写 qualified_at，才允许 block。",
             "testing": "测试中的规则命中会真的产生 alert（rule_testing 标记），方便用真实流量判断。",
@@ -976,7 +983,8 @@ def build_authoritative(*, decode: Optional[List[str]] = None,
             "regex": r.get("regex"),
             "scopes": r.get("scopes") or ["full"],
             "severity": r.get("severity"),
-            "weight": float(r.get("weight") or 1.0),
+            "weight": weight_levels.normalize_weight(
+                r.get("weight"), severity=r.get("severity") or "medium", action=act),
             "action": act,
             "source": "mined",
             "provenance": {
@@ -1015,7 +1023,8 @@ def build_authoritative(*, decode: Optional[List[str]] = None,
             "regex": r.get("regex"),
             "scopes": r.get("scopes") or ["full"],
             "severity": r.get("severity"),
-            "weight": float(r.get("weight") or 1.0),
+            "weight": weight_levels.normalize_weight(
+                r.get("weight"), severity=r.get("severity") or "medium", action=act),
             "action": act,
             "source": r.get("source") or "custom",
             "provenance": {
@@ -1049,6 +1058,7 @@ def build_authoritative(*, decode: Optional[List[str]] = None,
         "generated_at": db.now_ms(),
         "decode": decode,
         "min_weight_to_block": round(mw, 4),
+        "weight_levels": list(weight_levels.WEIGHT_LEVELS),
         "counts": {
             "total": len(rules),
             "block": block,

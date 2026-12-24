@@ -20,6 +20,35 @@ use serde::{Deserialize, Serialize};
 
 use crate::decode::{decode_rule_text, sanitize_for_log, DecodeStage};
 
+// --------------------------------------------------------------------------- 统一权重等级
+/// 全局统一的离散权重等级（0–100）。现有规则、扫描器规则、行为评分共用这一套等级。
+///
+/// * 100 = L1 阻断级（强指纹 / OOB / 直接阻断）
+/// * 60  = L2 高危级
+/// * 40  = L3 中等级（高置信弱指纹 / 强行为信号）
+/// * 30  = L4 中低级（弱指纹 / 一般行为）
+/// * 20  = L5 低级
+/// * 10  = L6 提示级
+pub const WEIGHT_LEVELS: [f64; 6] = [100.0, 60.0, 40.0, 30.0, 20.0, 10.0];
+/// 统一阻断线：累计 `action=score` 权重达到该值即阻断。
+pub const DEFAULT_BLOCK_LINE: f64 = 100.0;
+
+/// 判断权重是否属于统一等级表。
+pub fn is_weight_level(w: f64) -> bool {
+    WEIGHT_LEVELS.iter().any(|v| (w - v).abs() < 1e-9)
+}
+
+/// 权重对应的等级标签（用于日志/报表展示）。
+pub fn weight_level_label(w: f64) -> &'static str {
+    if (w - 100.0).abs() < 1e-9 { "L1" }
+    else if (w - 60.0).abs() < 1e-9 { "L2" }
+    else if (w - 40.0).abs() < 1e-9 { "L3" }
+    else if (w - 30.0).abs() < 1e-9 { "L4" }
+    else if (w - 20.0).abs() < 1e-9 { "L5" }
+    else if (w - 10.0).abs() < 1e-9 { "L6" }
+    else { "-" }
+}
+
 // --------------------------------------------------------------------------- 作用域
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Scope {
@@ -386,10 +415,13 @@ impl RuleEngine {
             }
             scopes.sort();
             let action = r.action.trim().to_ascii_lowercase();
-            if action != "alert" && action != "block" {
+            if !matches!(action.as_str(), "alert" | "block" | "score" | "log") {
                 errs.push(RuleError {
                     id: r.id.clone(),
-                    message: format!("action 非法：{:?}（只支持 alert / block）", r.action),
+                    message: format!(
+                        "action 非法：{:?}（只支持 alert / block / score / log）",
+                        r.action
+                    ),
                 });
             }
             match Regex::new(&r.regex) {
@@ -500,16 +532,19 @@ impl RuleEngine {
         w
     }
 
-    /// **只有 `action == "block"` 的规则消耗阻断预算**（按规则去重）。
+    /// **只有 `action == "block"` 或 `action == "score"` 的规则消耗阻断预算**（按规则去重）。
     ///
-    /// 这是"逐条设 action"能成立的前提：一条 `alert` 规则无论权重多大都不该让请求变成
-    /// block，否则 `action` 字段就只是个装饰，用户永远不敢把新规则设成 alert 观察。
-    /// 同时它让误报预算的算术是**精确**的 —— 只有 block 规则的 FP 才可能造成误阻断。
+    /// 统一权重等级后的语义：
+    ///   * `block`：强指纹/OOB，权重等级应为 100，命中即阻断（按阈值判定，等价于直接阻断）；
+    ///   * `score`：弱指纹/行为评分，权重累加，累计达到统一阻断线 100 才阻断；
+    ///   * `alert` / `log`：只留证，不参与阻断预算（无论权重多大都不能单独阻断）。
     pub fn block_weight_of(hits: &[RuleHit]) -> f64 {
         let mut seen: Vec<&str> = Vec::new();
         let mut w = 0.0f64;
         for h in hits {
-            if h.action == "block" && !seen.contains(&h.rule.as_str()) {
+            if (h.action == "block" || h.action == "score")
+                && !seen.contains(&h.rule.as_str())
+            {
                 seen.push(h.rule.as_str());
                 w += h.weight;
             }
@@ -552,7 +587,7 @@ mod tests {
         assert_eq!(RuleEngine::weight_of(&hits), 1.0);
         // 默认 `action` 是 `alert`：权重进「证据」，但**不**进阻断预算。
         assert_eq!(RuleEngine::block_weight_of(&hits), 0.0);
-        assert!(!e.blocks(&hits), "alert 规则永远不该阻断（否则逐条设 action 就是摆设）");
+        assert!(!e.blocks(&hits), "alert/log 规则永远不参与阻断预算");
     }
 
     /// 钉死 `$` 与 `\z` 的分界 —— **权威口径永远是 Rust**。

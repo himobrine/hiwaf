@@ -36,8 +36,10 @@ from . import (alerts as alerts_mod, audit_retention, audit_retention_scheduler,
                ingest as ingest_mod, ingest_scheduler, ip_lists as ip_lists_mod, login_guard,
                model_registry, model_switch,
                packet as packet_mod, proxy_manager, retention, retention_scheduler,
-               rule_spans, rules as rules_mod, rules_dsl, sites as sites_mod,
-               suppression, uploads, users as users_mod)
+               rule_spans, rules as rules_mod, rules_dsl,
+               scanner_allowlist as scanner_allowlist_mod, scanner_rules,
+               sites as sites_mod, suppression, uploads, users as users_mod,
+               weight_levels)
 
 # --------------------------------------------------------------------------- 应用
 @asynccontextmanager
@@ -1393,6 +1395,10 @@ def event_detail(eid: int, user: dict = Depends(auth.current_user)):
     fb = db.rows("SELECT id, verdict, note, actor, ts FROM feedback WHERE event_id=? ORDER BY ts DESC", (eid,))
     rule_hits = _event_rule_hits(e)
     e.pop("rule_hits_json", None)
+    try:
+        scanner_signals = json.loads(e.pop("scanner_signals_json", None) or "null")
+    except Exception:
+        scanner_signals = None
     related = db.rows(
         """SELECT id, ts, action, path, supervised_score FROM events
            WHERE src_ip=? AND id<>? AND ts BETWEEN ? AND ?
@@ -1400,7 +1406,8 @@ def event_detail(eid: int, user: dict = Depends(auth.current_user)):
         (e.get("src_ip"), eid, int(e.get("ts") or 0) - 600_000, int(e.get("ts") or 0) + 600_000),
     )
     return {**e, "shap": shap, "has_body": has_body, "feedback": fb, "related": related,
-            "rule_hits": rule_hits}
+            "rule_hits": rule_hits, "scanner_hits": scanner_rules.hits_for_event(eid),
+            "scanner_signals": scanner_signals}
 
 
 @app.get("/api/events/{eid}/body")
@@ -1926,6 +1933,233 @@ def list_rules(user: dict = Depends(auth.current_user)):
 def rules_authoritative(user: dict = Depends(auth.current_user)):
     return {"info": rules_mod.authoritative_info(),
             "ruleset": rules_mod.load_authoritative()}
+
+
+# --------------------------------------------------------------------------- 扫描器规则包（PRD）
+@app.get("/api/scanner/rules")
+def scanner_rules_list(user: dict = Depends(auth.current_user)):
+    return {
+        "info": scanner_rules.current_info(),
+        "versions": scanner_rules.list_versions()[:50],
+        "weight_levels": list(weight_levels.WEIGHT_LEVELS),
+        "block_line": weight_levels.BLOCK_LINE,
+        "match_types": list(scanner_rules.MATCH_TYPES),
+        "actions": list(scanner_rules.ACTIONS),
+    }
+
+
+@app.get("/api/scanner/rules/current")
+def scanner_rules_current(user: dict = Depends(auth.current_user)):
+    return {"info": scanner_rules.current_info(), "package": scanner_rules.load_current()}
+
+
+@app.get("/api/scanner/rules/export")
+def scanner_rules_export(user: dict = Depends(auth.current_user)):
+    try:
+        text = scanner_rules.export_text()
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return Response(content=text, media_type="application/json; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="scanner_fingerprint_v1.json"'})
+
+
+@app.post("/api/scanner/rules/validate")
+def scanner_rules_validate(body: dict, user: dict = Depends(auth.require_at_least("analyst"))):
+    errs = scanner_rules.validate_package(body)
+    return {"ok": not errs, "errors": errs}
+
+
+@app.put("/api/scanner/rules")
+def scanner_rules_save(body: dict, request: Request,
+                       user: dict = Depends(auth.require_at_least("admin"))):
+    try:
+        out = scanner_rules.save_package(body, user["username"], note=body.get("_note", "") if isinstance(body, dict) else "")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_package_save", str(body.get("package_id")),
+          json.dumps({"version": body.get("version"), "sha1_16": out.get("sha1_16")},
+                     ensure_ascii=False), _ip(request))
+    return out
+
+
+@app.post("/api/scanner/rules/import")
+async def scanner_rules_import(request: Request, file: UploadFile = File(...),
+                               user: dict = Depends(auth.require_at_least("admin"))):
+    raw = await file.read()
+    try:
+        doc = json.loads(raw.decode("utf-8-sig"))
+    except Exception as e:
+        raise HTTPException(400, f"不是合法 JSON：{e}")
+    try:
+        out = scanner_rules.save_package(doc, user["username"], note=f"import:{file.filename or ''}")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_package_import", str(doc.get("package_id")),
+          json.dumps({"filename": file.filename, "version": doc.get("version"),
+                      "sha1_16": out.get("sha1_16")}, ensure_ascii=False), _ip(request))
+    return out
+
+
+@app.get("/api/scanner/rules/versions")
+def scanner_rules_versions(user: dict = Depends(auth.current_user)):
+    return {"items": scanner_rules.list_versions()}
+
+
+@app.post("/api/scanner/rules/rollback/{name}")
+def scanner_rules_rollback(name: str, request: Request,
+                           user: dict = Depends(auth.require_at_least("admin"))):
+    try:
+        out = scanner_rules.rollback(name, user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_package_rollback", name,
+          json.dumps({"sha1_16": out.get("sha1_16")}, ensure_ascii=False), _ip(request))
+    return out
+
+
+@app.get("/api/scanner/candidates")
+def scanner_candidates_list(status: Optional[str] = None,
+                            limit: int = Query(200, ge=1, le=1000),
+                            user: dict = Depends(auth.current_user)):
+    return {"items": scanner_rules.list_candidates(status=status, limit=limit)}
+
+
+@app.post("/api/scanner/candidates/import")
+def scanner_candidates_import(body: dict, request: Request,
+                              user: dict = Depends(auth.require_at_least("analyst"))):
+    if not isinstance(body, dict):
+        raise HTTPException(400, "请求体必须是 JSON 对象")
+    source = body.get("source") or "manual"
+    license_name = body.get("license") or ""
+    rules = body.get("rules")
+    if rules is None and body.get("content"):
+        from . import scanner_sources
+        rules = scanner_sources.parse_candidate_text(
+            str(body["content"]), source=source, license_name=license_name)
+    if not isinstance(rules, list) or not rules:
+        raise HTTPException(400, "需要 rules 数组或可解析的 content（JSON/JSONL/文本/Suricata rules）")
+    out = scanner_rules.import_candidates(
+        source, license_name, rules, user["username"],
+        source_url=body.get("source_url") or "")
+    audit(user["username"], "scanner_candidates_import", out.get("source"),
+          json.dumps({k: out.get(k) for k in ("added", "skipped", "license", "license_ok")},
+                     ensure_ascii=False), _ip(request))
+    return out
+
+
+@app.post("/api/scanner/candidates/review")
+def scanner_candidates_review(body: dict, request: Request,
+                              user: dict = Depends(auth.require_at_least("admin"))):
+    try:
+        out = scanner_rules.review_candidates(
+            [int(x) for x in (body.get("ids") or [])],
+            str(body.get("op") or ""), user["username"], note=body.get("note") or "")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_candidates_review", str(body.get("op")),
+          json.dumps({"ids": body.get("ids")}, ensure_ascii=False), _ip(request))
+    return out
+
+
+@app.post("/api/scanner/candidates/apply")
+def scanner_candidates_apply(request: Request,
+                             user: dict = Depends(auth.require_at_least("admin"))):
+    try:
+        out = scanner_rules.apply_approved_candidates(user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_candidates_apply", None,
+          json.dumps({"added": out.get("added"), "skipped": out.get("skipped")},
+                     ensure_ascii=False), _ip(request))
+    return out
+
+
+@app.get("/api/scanner/reports/summary")
+def scanner_reports_summary(days: int = Query(7, ge=1, le=90),
+                            limit: int = Query(50, ge=1, le=200),
+                            user: dict = Depends(auth.current_user)):
+    return scanner_rules.reports_summary(days=days, limit=limit)
+
+
+@app.get("/api/scanner/reports/export")
+def scanner_reports_export(period: str = Query("daily", pattern="^(daily|weekly)$"),
+                           format: str = Query("csv", pattern="^(csv|json)$"),
+                           user: dict = Depends(auth.current_user)):
+    days = 1 if period == "daily" else 7
+    try:
+        content, media, filename = scanner_rules.report_export(days=days, fmt=format)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return Response(content=content, media_type=f"{media}; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/scanner/hits")
+def scanner_hits_search(rule: Optional[str] = None, category: Optional[str] = None,
+                        action: Optional[str] = None, src_ip: Optional[str] = None,
+                        days: int = Query(7, ge=1, le=90),
+                        limit: int = Query(200, ge=1, le=1000),
+                        user: dict = Depends(auth.current_user)):
+    return {"items": scanner_rules.search_hits(
+        rule=rule, category=category, action=action, src_ip=src_ip,
+        days=days, limit=limit)}
+
+
+# ---- 授权扫描白名单（FR-07） -------------------------------------------------
+@app.get("/api/scanner/allowlist")
+def scanner_allowlist_list(q: Optional[str] = None,
+                           include_disabled: bool = True,
+                           limit: int = Query(500, ge=1, le=2000),
+                           user: dict = Depends(auth.current_user)):
+    return {"items": scanner_allowlist_mod.list_items(
+                q=q, include_disabled=include_disabled, limit=limit),
+            "counts": scanner_allowlist_mod.counts(),
+            "artifact": scanner_allowlist_mod.artifact_state()}
+
+
+@app.post("/api/scanner/allowlist")
+def scanner_allowlist_add(body: dict, request: Request,
+                          user: dict = Depends(auth.require_at_least("analyst"))):
+    try:
+        row = scanner_allowlist_mod.add(
+            ip=body.get("ip"), cidr=body.get("cidr"),
+            ua_contains=body.get("ua_contains"), path_regex=body.get("path_regex"),
+            expires_at=body.get("expires_at"),
+            approver=body.get("approver") or user["username"],
+            reason=body.get("reason") or "", note=body.get("note") or "",
+            actor=user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_allowlist_add", f"allow:{row['id']}",
+          json.dumps({k: row.get(k) for k in ("ip", "cidr", "ua_contains", "path_regex",
+                                              "expires_at", "approver", "reason")},
+                     ensure_ascii=False), _ip(request))
+    return {"item": row}
+
+
+@app.patch("/api/scanner/allowlist/{uid}")
+def scanner_allowlist_update(uid: int, body: dict, request: Request,
+                             user: dict = Depends(auth.require_at_least("analyst"))):
+    try:
+        row = scanner_allowlist_mod.update(uid, **body, actor=user["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit(user["username"], "scanner_allowlist_update", f"allow:{uid}",
+          json.dumps(body, ensure_ascii=False), _ip(request))
+    return {"item": row}
+
+
+@app.delete("/api/scanner/allowlist/{uid}")
+def scanner_allowlist_delete(uid: int, request: Request,
+                             user: dict = Depends(auth.require_at_least("admin"))):
+    try:
+        row = scanner_allowlist_mod.delete(uid, actor=user["username"])
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    audit(user["username"], "scanner_allowlist_delete", f"allow:{uid}",
+          json.dumps({k: row.get(k) for k in ("ip", "cidr", "ua_contains", "path_regex")},
+                     ensure_ascii=False), _ip(request))
+    return {"ok": True, "item": row}
 
 
 # ---- 规则事件（熔断/误报） -------------------------------------------------

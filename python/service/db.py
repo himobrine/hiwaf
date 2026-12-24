@@ -437,6 +437,68 @@ CREATE TABLE IF NOT EXISTS uploaded_datasets (
 );
 CREATE INDEX IF NOT EXISTS ix_uploaded_status ON uploaded_datasets(status, created_at);
 CREATE INDEX IF NOT EXISTS ix_uploaded_created ON uploaded_datasets(created_at);
+
+-- 扫描器规则包命中证据（与 event_rules 并列；字段按 PRD FR-08 可解释性要求）。
+CREATE TABLE IF NOT EXISTS event_scanner_hits (
+  event_id               INTEGER NOT NULL,
+  rule_id                TEXT NOT NULL,
+  rule_name              TEXT,
+  category               TEXT,
+  match_type             TEXT,
+  matched_field          TEXT,
+  matched_value_masked   TEXT,
+  weight                 REAL,
+  action                 TEXT,
+  effective_action       TEXT,
+  observed               INTEGER NOT NULL DEFAULT 0,
+  score                  REAL,
+  would_block            INTEGER NOT NULL DEFAULT 0,
+  package_id             TEXT,
+  package_version        TEXT,
+  package_sha1_16        TEXT,
+  window_stats_json      TEXT,
+  PRIMARY KEY (event_id, rule_id)
+);
+CREATE INDEX IF NOT EXISTS ix_event_scanner_rule ON event_scanner_hits(rule_id, event_id);
+CREATE INDEX IF NOT EXISTS ix_event_scanner_action ON event_scanner_hits(effective_action, event_id);
+
+-- 公开特征源导入候选（FR-10：拉取/解析 → 去重 → 人工审核 → 灰度观察 → 启用）。
+CREATE TABLE IF NOT EXISTS scanner_candidates (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  source        TEXT NOT NULL,
+  source_url    TEXT,
+  license       TEXT,
+  license_ok    INTEGER NOT NULL DEFAULT 0,
+  rule_json     TEXT NOT NULL,
+  fingerprint   TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','approved','rejected','imported')),
+  reviewed_by   TEXT,
+  reviewed_at   INTEGER,
+  note          TEXT,
+  created_at    INTEGER NOT NULL,
+  UNIQUE(source, fingerprint)
+);
+CREATE INDEX IF NOT EXISTS ix_scanner_candidates_status ON scanner_candidates(status, created_at);
+
+-- 授权扫描白名单（PRD FR-07：IP/CIDR + UA + 路径 + 时间窗 + 审批人/原因/有效期）。
+-- 独立于 ip_lists 的全局 IP 白名单：命中只豁免扫描器阻断，仍保留命中日志与审计。
+CREATE TABLE IF NOT EXISTS scanner_allowlist (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  ip            TEXT,
+  cidr          TEXT,
+  ua_contains   TEXT,
+  path_regex    TEXT,
+  enabled       INTEGER NOT NULL DEFAULT 1,
+  expires_at    INTEGER,
+  approver      TEXT,
+  reason        TEXT,
+  note          TEXT,
+  created_by    TEXT,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_scanner_allowlist_enabled ON scanner_allowlist(enabled, expires_at);
 """
 
 
@@ -495,6 +557,8 @@ MIGRATIONS = (
     ("users", "pw_weak", "INTEGER NOT NULL DEFAULT 0"),
     # IP 名单命中标记（老库补列）。
     ("events", "ip_list", "TEXT"),
+    # 扫描器行为信号快照（FR-11；只作为信号，不改变模型输入/阻断逻辑）。
+    ("events", "scanner_signals_json", "TEXT"),
 )
 
 

@@ -17,4 +17,5 @@ pub mod features;
 pub mod hash;
 pub mod rules;
 pub mod rules_cli;
+pub mod scanner;
 pub mod shap;

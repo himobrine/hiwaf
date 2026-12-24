@@ -53,6 +53,46 @@ pub struct ResponseOut {
     pub body_truncated: bool,
 }
 
+/// 扫描器特征/行为评分证据（PRD FR-08）。
+///
+/// 与顶层 `rules` 并列但不混在一起：回答"是哪版扫描器规则包、命中哪条规则、
+/// 匹配字段、脱敏值、权重等级、累计分、窗口统计、是否观察模式"。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ScannerOut {
+    pub package_id: String,
+    pub package_version: String,
+    pub package_sha1_16: String,
+    pub block_line: f64,
+    pub hits: Vec<waf_ai_proto::scanner::ScannerHit>,
+    pub weight: f64,
+    pub score: f64,
+    pub block: bool,
+    pub would_block: bool,
+    pub observed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whitelisted_by: Option<String>,
+    pub window_stats: waf_ai_proto::scanner::WindowStats,
+}
+
+impl From<waf_ai_proto::scanner::ScannerResult> for ScannerOut {
+    fn from(r: waf_ai_proto::scanner::ScannerResult) -> Self {
+        Self {
+            package_id: r.package_id,
+            package_version: r.package_version,
+            package_sha1_16: r.package_sha1_16,
+            block_line: r.block_line,
+            hits: r.hits,
+            weight: r.weight,
+            score: r.score,
+            block: r.block,
+            would_block: r.would_block,
+            observed: r.observed,
+            whitelisted_by: r.whitelisted_by,
+            window_stats: r.window_stats,
+        }
+    }
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct Record {
     /// epoch 毫秒（`collect_http_log.parse_ts` 认这个形态，按本地时间解析）
@@ -122,6 +162,12 @@ pub struct Record {
     /// 命中是**证据**，不是标签。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rules: Option<RulesOut>,
+    /// 扫描器特征/行为评分证据（独立规则包；与 `rules` 并列）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scanner: Option<ScannerOut>,
+    /// 稳定行为信号（FR-11：仅输出信号，不改变模型特征/阻断逻辑；可关闭）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scanner_signals: Option<waf_ai_proto::scanner::ScannerSignals>,
     /// 响应侧取证包（头/状态/版本/按策略采样的体）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub response: Option<ResponseOut>,

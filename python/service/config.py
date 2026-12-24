@@ -170,6 +170,14 @@ MODEL_SETTINGS_DEFAULTS = {
 # 由控制台「提升」时生成；`rules_testvec.json` 是 Rust/Python 同源回归向量。
 RULES_AUTHORITATIVE = ARTIFACTS / "rules_authoritative.json"
 RULES_TESTVEC = ARTIFACTS / "rules_testvec.json"
+#: 扫描器特征规则包（PRD FR-01，独立于 rules_authoritative.json；采集器热重载）。
+SCANNER_RULES = Path(os.environ.get(
+    "WAF_SCANNER_RULES", str(ARTIFACTS / "scanner_fingerprint_v1.json")))
+SCANNER_VERSIONS = Path(os.environ.get(
+    "WAF_SCANNER_VERSIONS", str(ARTIFACTS / "scanner_versions")))
+#: 扫描器专用白名单（授权扫描；不改变现有 IP 全局白名单语义）。
+SCANNER_ALLOWLIST = Path(os.environ.get(
+    "WAF_SCANNER_ALLOWLIST", str(ARTIFACTS / "scanner_allowlist.json")))
 RULE_CALIBRATION = ARTIFACTS / "rule_calibration.json"
 CRS_IMPORT_REPORT = ARTIFACTS / "crs_import_report.json"
 

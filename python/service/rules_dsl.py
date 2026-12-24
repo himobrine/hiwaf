@@ -26,6 +26,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Tuple
 
+from . import weight_levels as wl
+
 # --------------------------------------------------------------------------- 常量
 DECODE_STAGES = ("urlencoded", "unicode")
 DEFAULT_DECODE: List[str] = ["urlencoded", "unicode"]
@@ -45,6 +47,7 @@ KINDS = ("detector", "guard")
 MAX_REGEX_LEN = 400
 MAX_RULES = 200
 MAX_WEIGHT = 100.0
+WEIGHT_LEVELS = wl.WEIGHT_LEVELS
 MAX_NAME_LEN = 60
 
 #: 自定义规则 id 强制前缀，避免与挖出的候选规则（如 `xss_script_tag`）撞名，
@@ -230,12 +233,16 @@ def check_spec(rule: Dict[str, Any], *, custom_id: bool = False) -> List[str]:
         errs.append(f"kind 非法：{kind}；只支持 {list(KINDS)}")
 
     try:
-        w = float(rule.get("weight", 1.0))
+        raw_w = float(rule.get("weight", 30.0))
     except Exception:
         errs.append("weight 必须是数字")
     else:
-        if not (0.0 <= w <= MAX_WEIGHT):
-            errs.append(f"weight 必须在 [0, {MAX_WEIGHT}]")
+        if not wl.is_weight_level(raw_w):
+            errs.append(
+                f"weight 必须使用统一权重等级 {list(wl.WEIGHT_LEVELS)}（收到 {raw_w}）"
+            )
+        elif act == "block" and abs(raw_w - wl.BLOCK_LINE) > 1e-9:
+            errs.append("action=block 的规则权重必须为统一阻断级 L1=100")
     return errs
 
 
@@ -256,19 +263,21 @@ def warn_spec(rule: Dict[str, Any]) -> List[str]:
 
 
 def clean(rule: Dict[str, Any], *, default_action: str = "alert") -> Dict[str, Any]:
-    """把入参收敛成入库形态（**不**做校验，校验用 `check_spec`）。"""
-    try:
-        w = float(rule.get("weight", 1.0))
-    except Exception:
-        w = 1.0
+    """把入参收敛成入库形态（**不**做校验，校验用 `check_spec`）。
+
+    旧权重（1/3/4/5）在这里按严重度归一化到统一等级，避免历史规则/脚本写回旧值。
+    """
+    sev = str(rule.get("severity") or "medium").strip().lower()
+    act = str(rule.get("action") or default_action).strip().lower()
+    w = wl.normalize_weight(rule.get("weight", 30.0), severity=sev, action=act)
     return {
         "id": str(rule.get("id") or "").strip(),
         "name": str(rule.get("name") or "").strip(),
         "regex": str(rule.get("regex") or ""),
         "scopes": normalize_scopes(rule.get("scopes")),
-        "severity": str(rule.get("severity") or "medium").strip().lower(),
+        "severity": sev,
         "weight": round(w, 4),
-        "action": str(rule.get("action") or default_action).strip().lower(),
+        "action": act,
         "kind": str(rule.get("kind") or "detector").strip().lower(),
         "notes": (str(rule.get("notes")).strip() if rule.get("notes") else None),
     }

@@ -42,7 +42,10 @@ use crate::config::{BlockMode, Config, RespBodyMode, Route};
 use crate::engine_pool::EnginePool;
 use crate::iplist::IpList;
 use crate::perf::RoutePerf;
-use crate::sink::{BodyOut, Pred, PredTimings, Record, ResponseOut, RulesOut, Sink};
+use crate::sink::{BodyOut, Pred, PredTimings, Record, ResponseOut, RulesOut, ScannerOut, Sink};
+use waf_ai_proto::scanner::{
+    behavior_signals, BehaviorTracker, ScannerAllowlist, ScannerEngine, ScannerSignals,
+};
 
 /// 拦截页（简短、不泄露规则细节）。
 const BLOCK_BODY: &[u8] =
@@ -138,6 +141,8 @@ impl Default for Ctx {
 /// 一次判定的完整结果（规则证据 + 模型融合动作）。
 struct Decision {
     rules: Option<RulesOut>,
+    scanner: Option<ScannerOut>,
+    signals: Option<ScannerSignals>,
     pred: Option<Pred>,
     /// 本次判定真正花掉的 CPU 时间（ms）。判定发生在 `logging`（off/dry_run）时
     /// **不体现在 `dur_ms` 里**（那是响应发出前的耗时），所以必须单独留证。
@@ -182,6 +187,8 @@ impl Decision {
         };
         Decision {
             rules: None,
+            scanner: None,
+            signals: None,
             pred: Some(pred),
             ms: 0.0,
         }
@@ -570,6 +577,12 @@ pub struct Collector {
     /// 要能并发；写路径只有热重载那一条，5 秒一次。热重载**校验通过才替换**这个 `Arc`，
     /// 所以正在处理的请求要么看到旧引擎、要么看到新引擎，**不会看到半个引擎**。
     pub rules: Option<Arc<RwLock<Arc<waf_ai_proto::rules::RuleEngine>>>>,
+    /// 扫描器特征规则包（独立于现有规则集，热重载）。
+    pub scanner: Option<Arc<RwLock<Arc<ScannerEngine>>>>,
+    /// 按源 IP 的行为窗口统计（扫描器弱指纹/行为评分共享）。
+    pub behavior: Arc<BehaviorTracker>,
+    /// 授权扫描白名单（只豁免扫描器阻断，保留日志/审计；独立于 IP 全局白名单）。
+    pub scanner_allowlist: Option<Arc<RwLock<Arc<ScannerAllowlist>>>>,
     /// IP 黑白名单（人工维护；空名单 = 不拦截）。
     pub ip_lists: Option<Arc<RwLock<Arc<IpList>>>>,
     /// 本路由的滑动窗口性能统计（`route_ms` 分位 / 预算判定）。
@@ -580,6 +593,7 @@ impl Collector {
     /// 规则 + 模型融合判定。`body` 是**已解码的文本**（二进制体为空串）。
     fn decide(
         &self,
+        client_ip: &str,
         method: &str,
         path: &str,
         query: &str,
@@ -595,6 +609,23 @@ impl Collector {
         // 目的：SQLi 藏在 Cookie / X-Forwarded-For / X-Real-IP 这类字段里时，
         // 原来整个判定链根本看不到（规则/模型输入都没有这些字段）。
         let (cookie, headers_text) = header_texts(headers);
+        // 全部头文本（扫描器 header_contains / 缺浏览器头行为信号使用）。
+        let headers_all: String = headers
+            .iter()
+            .map(|(n, v)| format!("{n}: {v}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let rule_input = waf_ai_proto::rules::RuleInput {
+            method: method.to_string(),
+            path: path.to_string(),
+            query: query.to_string(),
+            body: body.to_string(),
+            ua: ua.to_string(),
+            referer: referer.to_string(),
+            cookie: cookie.clone(),
+            headers: headers_text.clone(),
+            upload: upload.to_string(),
+        };
         // ---- 规则通道（第三通道，独立于模型）----
         //
         // 顺序刻意放在 `pred` **之前**：融合是"监督命中 或 规则达阻断线 ⇒ block"，
@@ -614,17 +645,7 @@ impl Collector {
                 let hits = if eng.n_rules() == 0 {
                     Vec::new()
                 } else {
-                    eng.evaluate(&waf_ai_proto::rules::RuleInput {
-                        method: method.to_string(),
-                        path: path.to_string(),
-                        query: query.to_string(),
-                        body: body.to_string(),
-                        ua: ua.to_string(),
-                        referer: referer.to_string(),
-                        cookie: cookie.clone(),
-                        headers: headers_text.clone(),
-                        upload: upload.to_string(),
-                    })
+                    eng.evaluate(&rule_input)
                 };
                 if hits.is_empty() {
                     // 无命中也要给**真指纹**：否则"这次没命中"与"规则集指纹不符"
@@ -676,6 +697,36 @@ impl Collector {
             }
         };
         let rules_ms = t_rules.elapsed().as_secs_f64() * 1000.0;
+
+        // ---- 扫描器特征 + 行为评分（独立规则包，与现有规则/模型并列融合）----
+        let snap = self.behavior.snapshot(client_ip);
+        let signals: Option<ScannerSignals> = if self.cfg.scanner_signals && self.scanner.is_some() {
+            Some(behavior_signals(&rule_input, &headers_all, &snap))
+        } else {
+            None
+        };
+        let scanner: Option<ScannerOut> = match self.scanner.as_ref() {
+            None => None,
+            Some(slot) => {
+                let eng = match slot.read() {
+                    Ok(g) => g.clone(),
+                    Err(p) => p.into_inner().clone(),
+                };
+                let mut res = eng.evaluate(&rule_input, &headers_all, &snap);
+                if let Some(al_slot) = self.scanner_allowlist.as_ref() {
+                    let allow = match al_slot.read() {
+                        Ok(g) => g.clone(),
+                        Err(p) => p.into_inner().clone(),
+                    };
+                    res.apply_allowlist(&allow, client_ip, &rule_input);
+                }
+                if res.hits.is_empty() && res.weight == 0.0 {
+                    None
+                } else {
+                    Some(ScannerOut::from(res))
+                }
+            }
+        };
 
         let pred = self.scorer.as_ref().and_then(|pool| {
             let req = waf_ai_proto::features::Request {
@@ -753,8 +804,65 @@ impl Collector {
             pred
         });
 
+        // ---- 扫描器动作融合 ----
+        // 强指纹/OOB（block, 100）或弱指纹+行为（score 累计 >= 100）达到阻断线时，
+        // 无论模型是否命中都按 `block` 处理；观察模式/未达线只留证。
+        let mut pred = pred;
+        let scanner_effective = scanner
+            .as_ref()
+            .map(|s| s.hits.iter().any(|h| h.effective_action != "log"))
+            .unwrap_or(false);
+        let scanner_block = scanner.as_ref().map(|s| s.block).unwrap_or(false);
+        let scanner_hit = scanner
+            .as_ref()
+            .map(|s| !s.hits.is_empty())
+            .unwrap_or(false);
+        if scanner_block || (scanner_hit && scanner_effective) {
+            match pred.as_mut() {
+                Some(p) => {
+                    if scanner_block && p.action != "block" {
+                        p.action = "block".to_string();
+                        p.enforced = self.cfg.block_mode == BlockMode::Enforce;
+                        p.dry_run = self.cfg.block_mode != BlockMode::Enforce;
+                    } else if p.action == "allow" && scanner_effective && !scanner_block {
+                        // 弱指纹/行为未达阻断线：记录为 alert（不阻断），便于运营观察。
+                        p.action = "alert".to_string();
+                        p.enforced = false;
+                        p.dry_run = self.cfg.block_mode != BlockMode::Enforce;
+                    }
+                }
+                None => {
+                    // 模型通道未加载（dry_run 降级）或未启用模型时，扫描器仍可给出动作。
+                    let action = if scanner_block { "block" } else { "alert" };
+                    let enforced = self.cfg.block_mode == BlockMode::Enforce && scanner_block;
+                    pred = Some(Pred {
+                        action: action.to_string(),
+                        supervised_score: 0.0,
+                        supervised_threshold: 0.0,
+                        supervised_flagged: false,
+                        zero_day_score: 0.0,
+                        zero_day_threshold: 0.0,
+                        zero_day_score_crossed: false,
+                        zero_day_flagged: false,
+                        zero_day_enabled: false,
+                        artifacts: "scanner".to_string(),
+                        attack_label: 0,
+                        shap_topk: Vec::new(),
+                        timings: None,
+                        rule_weight: 0.0,
+                        rule_block_weight: 0.0,
+                        rules_flagged: false,
+                        dry_run: self.cfg.block_mode != BlockMode::Enforce,
+                        enforced,
+                    });
+                }
+            }
+        }
+
         Decision {
             rules,
+            scanner,
+            signals,
             pred,
             ms: t_decide.elapsed().as_secs_f64() * 1000.0,
         }
@@ -861,8 +969,8 @@ impl ProxyHttp for Collector {
             let binary_ct = !ctx.req_content_type.is_empty()
                 && !is_textual_content_type(&ctx.req_content_type);
             if !has_body || binary_ct {
-                let decision = self.decide(&method, &path, &query, "", &ctx.ua, &ctx.referer,
-                                               &ctx.req_headers, "");
+                let decision = self.decide(&ctx.src_ip, &method, &path, &query, "", &ctx.ua,
+                                               &ctx.referer, &ctx.req_headers, "");
                 let block = decision.should_block();
                 ctx.decision = Some(decision);
                 if block {
@@ -967,8 +1075,8 @@ impl ProxyHttp for Collector {
             )
         };
         let text = self.decision_text(&ctx.enforce_body, &ctx.req_content_type);
-        let decision = self.decide(&method, &path, &query, &text, &ctx.ua, &ctx.referer,
-                                   &ctx.req_headers,
+        let decision = self.decide(&ctx.src_ip, &method, &path, &query, &text, &ctx.ua,
+                                   &ctx.referer, &ctx.req_headers,
                                    &upload_text(&ctx.enforce_body, &ctx.req_content_type));
         let block = decision.should_block();
         ctx.decision = Some(decision);
@@ -1146,20 +1254,33 @@ impl ProxyHttp for Collector {
         let decision = match ctx.decision.take() {
             Some(d) => d,
             None if self.cfg.block_mode.score_enabled() => {
-                self.decide(&method, &path, &query, &body, &ctx.ua, &ctx.referer,
+                self.decide(&ctx.src_ip, &method, &path, &query, &body, &ctx.ua, &ctx.referer,
                            &ctx.req_headers,
                            &upload_text(&ctx.body, &ctx.req_content_type))
             }
             // off = 纯采集：不跑模型、不跑规则、不留 pred。规则通道在 `main.rs` 也不会加载。
             None => Decision {
                 rules: None,
+                scanner: None,
+                signals: None,
                 pred: None,
                 ms: 0.0,
             },
         };
         let decide_ms = decision.ms;
         let rules = decision.rules;
+        let scanner = decision.scanner;
+        let scanner_signals = decision.signals;
         let pred = decision.pred;
+        // 行为窗口在判定之后更新：本次判定看到的是"本次请求之前"的窗口；
+        // 404 等状态码只有拿到上游响应后才计入（enforce 下天然滞后一次请求）。
+        if self.cfg.block_mode != BlockMode::Off && ctx.ip_list.is_none() {
+            self.behavior.observe(
+                &ctx.src_ip,
+                &path,
+                if ctx.blocked { 403 } else { ctx.status },
+            );
+        }
         if let Some(p) = &pred {
             self.actions.bump(&p.action);
         }
@@ -1271,6 +1392,8 @@ impl ProxyHttp for Collector {
             src_kind: "pingora-proxy",
             pred,
             rules,
+            scanner,
+            scanner_signals,
             response,
         };
         self.sink.try_emit(rec);

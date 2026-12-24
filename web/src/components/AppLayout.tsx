@@ -258,6 +258,7 @@ export default function AppLayout({
         </span>
       ),
     },
+    { key: '/scanner', icon: <FilterOutlined />, label: '扫描器规则' },
     { key: '/models', icon: <ExperimentOutlined />, label: '模型与门禁' },
     { key: '/datasets', icon: <DatabaseOutlined />, label: '训练数据' },
     { key: '/tasks', icon: <PlayCircleOutlined />, label: '训练任务' },

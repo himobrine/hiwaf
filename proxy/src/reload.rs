@@ -31,6 +31,7 @@ use serde::Serialize;
 
 use waf_ai_proto::hash::sha1_16_file;
 use waf_ai_proto::rules::RuleEngine;
+use waf_ai_proto::scanner::{ScannerAllowlist, ScannerEngine};
 
 use crate::config::Config;
 use crate::iplist::{IpList, FILE as IP_LIST_FILE};
@@ -51,6 +52,16 @@ pub struct ReloadState {
     pub rules_active_sha1_16: Option<String>,
     /// 在用规则条数
     pub rules_active_n: Option<usize>,
+    /// 磁盘上扫描器规则包指纹
+    pub scanner_sha1_16: Option<String>,
+    /// 采集器实际在用的扫描器规则包指纹
+    pub scanner_active_sha1_16: Option<String>,
+    pub scanner_active_version: Option<String>,
+    pub scanner_active_n: Option<usize>,
+    pub scanner_allowlist_sha1_16: Option<String>,
+    pub scanner_allowlist_active_sha1_16: Option<String>,
+    pub scanner_allowlist_n: Option<usize>,
+    pub scanner_allowlist_last_err: Option<String>,
     /// 磁盘上 IP 名单的指纹
     pub ip_list_sha1_16: Option<String>,
     /// 在用 IP 名单的指纹
@@ -69,6 +80,10 @@ pub struct ReloadShared {
     /// 判定器会话池（与 `Collector` 共享同一个 `Arc`）。
     pub scorer: Option<Arc<crate::engine_pool::EnginePool>>,
     pub rules: Option<Arc<RwLock<Arc<RuleEngine>>>>,
+    /// 扫描器规则包（独立于现有规则集）。
+    pub scanner: Option<Arc<RwLock<Arc<ScannerEngine>>>>,
+    /// 授权扫描白名单（独立于 IP 全局白名单）。
+    pub scanner_allowlist: Option<Arc<RwLock<Arc<ScannerAllowlist>>>>,
     /// IP 黑白名单（始终存在；空名单 = 不拦截）。
     pub ip_lists: Option<Arc<RwLock<Arc<IpList>>>>,
     pub stats: Arc<Stats>,
@@ -129,6 +144,33 @@ pub fn prime(shared: &ReloadShared) {
         st.rules_active_sha1_16 = Some(eng.sha1_16.clone());
         st.rules_active_n = Some(eng.n_rules());
     }
+    st.scanner_sha1_16 = shared
+        .cfg
+        .scanner_rules
+        .as_ref()
+        .and_then(|p| sha1_16_file(p));
+    if let Some(slot) = &shared.scanner {
+        let eng = match slot.read() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        };
+        st.scanner_active_sha1_16 = Some(eng.sha1_16.clone());
+        st.scanner_active_version = Some(eng.package_version.clone());
+        st.scanner_active_n = Some(eng.n_rules());
+    }
+    st.scanner_allowlist_sha1_16 = shared
+        .cfg
+        .scanner_allowlist
+        .as_ref()
+        .and_then(|p| sha1_16_file(p));
+    if let Some(slot) = &shared.scanner_allowlist {
+        let a = match slot.read() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        };
+        st.scanner_allowlist_active_sha1_16 = Some(a.sha1_16.clone());
+        st.scanner_allowlist_n = Some(a.n_entries());
+    }
     let ip_path = shared.cfg.artifacts.join(IP_LIST_FILE);
     st.ip_list_sha1_16 = sha1_16_file(&ip_path);
     if let Some(slot) = &shared.ip_lists {
@@ -150,10 +192,12 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
     let cfg = &shared.cfg;
     let disk_policy_sha = sha1_16_file(&policy_path(cfg));
     let disk_rules_sha = cfg.rules.as_ref().and_then(|p| sha1_16_file(p));
+    let disk_scanner_sha = cfg.scanner_rules.as_ref().and_then(|p| sha1_16_file(p));
+    let disk_allow_sha = cfg.scanner_allowlist.as_ref().and_then(|p| sha1_16_file(p));
     let ip_path = cfg.artifacts.join(IP_LIST_FILE);
     let disk_ip_sha = sha1_16_file(&ip_path);
 
-    let (change_policy, change_rules, change_ip) = {
+    let (change_policy, change_rules, change_scanner, change_allow, change_ip) = {
         let st = match shared.state.lock() {
             Ok(g) => g,
             Err(p) => p.into_inner(),
@@ -161,10 +205,12 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
         (
             disk_policy_sha != st.policy_sha1_16,
             disk_rules_sha != st.rules_sha1_16,
+            disk_scanner_sha != st.scanner_sha1_16,
+            disk_allow_sha != st.scanner_allowlist_sha1_16,
             disk_ip_sha != st.ip_list_sha1_16,
         )
     };
-    if !change_policy && !change_rules && !change_ip {
+    if !change_policy && !change_rules && !change_scanner && !change_allow && !change_ip {
         return Ok(());
     }
 
@@ -203,6 +249,51 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
         }
     }
 
+    let mut new_scanner: Option<Arc<ScannerEngine>> = None;
+    if change_scanner {
+        match &cfg.scanner_rules {
+            None => {}
+            Some(p) => {
+                if !p.exists() {
+                    err = Some(format!(
+                        "扫描器规则包 {} 不存在：保留正在用的规则包（不会静默变成无扫描器规则）",
+                        p.display()
+                    ));
+                } else {
+                    match ScannerEngine::from_path(p) {
+                        Ok(e) => new_scanner = Some(Arc::new(e)),
+                        Err(e) => {
+                            err = Some(format!(
+                                "扫描器规则包重载被拒（继续用旧规则包）：{e:#}"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut new_allow: Option<Arc<ScannerAllowlist>> = None;
+    let mut allow_err: Option<String> = None;
+    if change_allow {
+        match &cfg.scanner_allowlist {
+            None => {}
+            Some(p) if !p.exists() => {
+                // 文件不存在：按空白名单处理（不静默保留旧名单让过期授权继续生效）。
+                let spec = waf_ai_proto::scanner::AllowlistSpec { schema: 1, entries: Vec::new() };
+                if let Ok(a) = ScannerAllowlist::compile(&spec, String::new()) {
+                    new_allow = Some(Arc::new(a));
+                }
+            }
+            Some(p) => match ScannerAllowlist::from_path(p) {
+                Ok(a) => new_allow = Some(Arc::new(a)),
+                Err(e) => {
+                    allow_err = Some(format!("授权扫描白名单重载被拒（继续用旧名单）：{e:#}"));
+                }
+            },
+        }
+    }
+
     let mut new_ip: Option<Arc<IpList>> = None;
     let mut ip_err: Option<String> = None;
     if change_ip {
@@ -225,6 +316,14 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
             }
         }
     }
+    if allow_err.is_some() {
+        err = allow_err.clone();
+        let mut st = match shared.state.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        st.scanner_allowlist_last_err = allow_err.clone();
+    }
     if ip_err.is_some() {
         err = ip_err.clone();
     }
@@ -235,6 +334,22 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
             match slot.write() {
                 Ok(mut g) => *g = r,
                 Err(p) => *p.into_inner() = r,
+            }
+        }
+    }
+    if let Some(sc) = new_scanner {
+        if let Some(slot) = &shared.scanner {
+            match slot.write() {
+                Ok(mut g) => *g = sc,
+                Err(p) => *p.into_inner() = sc,
+            }
+        }
+    }
+    if let Some(a) = new_allow {
+        if let Some(slot) = &shared.scanner_allowlist {
+            match slot.write() {
+                Ok(mut g) => *g = a,
+                Err(p) => *p.into_inner() = a,
             }
         }
     }
@@ -254,6 +369,8 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
     };
     st.policy_sha1_16 = disk_policy_sha;
     st.rules_sha1_16 = disk_rules_sha;
+    st.scanner_sha1_16 = disk_scanner_sha;
+    st.scanner_allowlist_sha1_16 = disk_allow_sha;
     if let Some(sc) = &shared.scorer {
         st.policy_active_revision = Some(sc.policy_revision());
     }
@@ -264,6 +381,24 @@ fn tick(shared: &Arc<ReloadShared>) -> Result<(), String> {
         };
         st.rules_active_sha1_16 = Some(eng.sha1_16.clone());
         st.rules_active_n = Some(eng.n_rules());
+    }
+    if let Some(slot) = &shared.scanner {
+        let eng = match slot.read() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        };
+        st.scanner_active_sha1_16 = Some(eng.sha1_16.clone());
+        st.scanner_active_version = Some(eng.package_version.clone());
+        st.scanner_active_n = Some(eng.n_rules());
+    }
+    if let Some(slot) = &shared.scanner_allowlist {
+        let a = match slot.read() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        };
+        st.scanner_allowlist_active_sha1_16 = Some(a.sha1_16.clone());
+        st.scanner_allowlist_n = Some(a.n_entries());
+        st.scanner_allowlist_last_err = None;
     }
     st.ip_list_sha1_16 = disk_ip_sha;
     if let Some(slot) = &shared.ip_lists {

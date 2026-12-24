@@ -14,6 +14,7 @@ const Suppressions = lazy(() => import('./pages/Suppressions'))
 const Policy = lazy(() => import('./pages/Policy'))
 const Feedback = lazy(() => import('./pages/Feedback'))
 const Rules = lazy(() => import('./pages/Rules'))
+const Scanner = lazy(() => import('./pages/Scanner'))
 const Models = lazy(() => import('./pages/Models'))
 const Datasets = lazy(() => import('./pages/Datasets'))
 const Tasks = lazy(() => import('./pages/Tasks'))
@@ -99,6 +100,7 @@ export default function App() {
           <Route path="/policy" element={<Policy user={user} />} />
           <Route path="/feedback" element={<Feedback user={user} />} />
           <Route path="/rules" element={<Rules user={user} />} />
+          <Route path="/scanner" element={<Scanner user={user} />} />
           <Route path="/models" element={<Models user={user} />} />
           <Route path="/datasets" element={<Datasets user={user} />} />
           <Route path="/tasks" element={<Tasks user={user} />} />

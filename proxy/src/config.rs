@@ -212,6 +212,12 @@ pub struct Config {
     pub stats_interval: u64,
     /// 规则集路径（`rules_authoritative.json`）。`None` = 不启用规则通道。
     pub rules: Option<PathBuf>,
+    /// 扫描器规则包路径（`scanner_fingerprint_v1.json`）。`None` = 不启用扫描器规则。
+    pub scanner_rules: Option<PathBuf>,
+    /// 授权扫描白名单产物（`scanner_allowlist.json`）。`None` = 不加载。
+    pub scanner_allowlist: Option<PathBuf>,
+    /// 是否输出扫描器行为信号块（FR-11；默认开启，可用 `--no-scanner-signals` 关闭）。
+    pub scanner_signals: bool,
     /// 热重载轮询周期（秒）。0 = 关闭轮询（等同 `--no-reload`）。
     pub reload_interval: u64,
     /// 响应 Set-Cookie 硬化：给缺失属性的 Cookie 幂等追加 `HttpOnly; SameSite=Lax`
@@ -251,6 +257,9 @@ impl Default for Config {
             stats_interval: 5,
             // 默认指向产物目录里的现役规则集；文件不存在就自动不启用（见 main.rs）。
             rules: Some(PathBuf::from("../python/artifacts/rules_authoritative.json")),
+            scanner_rules: Some(PathBuf::from("../python/artifacts/scanner_fingerprint_v1.json")),
+            scanner_allowlist: Some(PathBuf::from("../python/artifacts/scanner_allowlist.json")),
+            scanner_signals: true,
             reload_interval: 5,
             cookie_harden: true,
             csp_policy: CspPolicy::Exfil,
@@ -468,6 +477,12 @@ pub fn parse_args<I: Iterator<Item = String>>(args: I) -> Result<Config, String>
             }
             "--rules" => c.rules = Some(PathBuf::from(val("--rules")?)),
             "--no-rules" => c.rules = None,
+            "--scanner-rules" => c.scanner_rules = Some(PathBuf::from(val("--scanner-rules")?)),
+            "--no-scanner-rules" => c.scanner_rules = None,
+            "--scanner-allowlist" => c.scanner_allowlist = Some(PathBuf::from(val("--scanner-allowlist")?)),
+            "--no-scanner-allowlist" => c.scanner_allowlist = None,
+            "--scanner-signals" => c.scanner_signals = true,
+            "--no-scanner-signals" => c.scanner_signals = false,
             "--no-reload" => c.reload_interval = 0,
             "--reload-interval" => {
                 c.reload_interval = val("--reload-interval")?
@@ -580,6 +595,13 @@ pub const HELP: &str = "\
   --rules <file>         规则集路径（默认 ../python/artifacts/rules_authoritative.json；
                          文件不存在则自动不启用规则通道）
   --no-rules             不加载规则通道
+  --scanner-rules <file> 扫描器规则包路径（默认 ../python/artifacts/scanner_fingerprint_v1.json；
+                         文件不存在则自动不启用扫描器规则，热重载会继续重试）
+  --no-scanner-rules     不加载扫描器规则
+  --scanner-allowlist <file> 授权扫描白名单产物（默认 ../python/artifacts/scanner_allowlist.json）
+  --no-scanner-allowlist 不加载授权扫描白名单
+  --scanner-signals      输出扫描器行为信号块（默认开；FR-11，不改变模型判定）
+  --no-scanner-signals   关闭行为信号块（只保留命中证据）
   --cookie-harden        响应 Set-Cookie 追加 HttpOnly; SameSite=Lax（默认）
   --no-cookie-harden     不硬化（依赖应用自行设置安全属性）
   --csp <policy>         响应 CSP 注入：off（不注入）/ exfil（默认，允许内联执行、
@@ -588,7 +610,7 @@ pub const HELP: &str = "\
   --no-reload            关闭热重载轮询（改规则就得重启 —— 只用于排查）
   -h, --help             显示本帮助
 
-热重载：每 N 秒比对 `decision_policy.json` 与规则集的 sha1，**校验通过才原子替换**；
+热重载：每 N 秒比对 `decision_policy.json`、规则集与扫描器规则包的 sha1，**校验通过才原子替换**；
 校验失败保留旧策略并把失败原因写进指标（控制台会亮告警）。换**模型**仍需重启：
 阈值可热换，ONNX 会话不热换（换模型的热重载风险远大于收益）。
 

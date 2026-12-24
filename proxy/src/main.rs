@@ -171,6 +171,105 @@ fn main() {
         }
         };
 
+    // ---- 扫描器特征/行为规则包（独立于现有规则集；失败不致命，enforce 下拒绝启动）----
+    let scanner: Option<Arc<RwLock<Arc<waf_ai_proto::scanner::ScannerEngine>>>> =
+        if !cfg.block_mode.score_enabled() {
+            eprintln!("[collector] 扫描器规则：未启用（--block-mode off：纯采集）");
+            None
+        } else {
+            match cfg.scanner_rules.as_ref() {
+                None => {
+                    eprintln!("[collector] 扫描器规则：未启用（--no-scanner-rules）");
+                    None
+                }
+                Some(p) if !p.exists() => {
+                    eprintln!(
+                        "[collector] 扫描器规则：未启用（{} 不存在；热重载会在 {}s 内接上）",
+                        p.display(),
+                        cfg.reload_interval.max(1)
+                    );
+                    None
+                }
+                Some(p) => match waf_ai_proto::scanner::ScannerEngine::from_path(p) {
+                    Ok(e) => {
+                        eprintln!(
+                            "[collector] 扫描器规则已启用：包 {} v{} | {} 条 | sha1_16={} | \
+                             统一阻断线 score>={} | 观察组 {:?}",
+                            e.package_id,
+                            e.package_version,
+                            e.n_rules(),
+                            e.sha1_16,
+                            e.block_line,
+                            e.observation_groups,
+                        );
+                        Some(Arc::new(RwLock::new(Arc::new(e))))
+                    }
+                    Err(e) => {
+                        if cfg.block_mode == config::BlockMode::Enforce {
+                            eprintln!(
+                                "[collector] ❌ enforce 模式下扫描器规则包加载失败，拒绝启动：{e:#}"
+                            );
+                            std::process::exit(1);
+                        }
+                        eprintln!(
+                            "[collector] ⚠️ 扫描器规则包加载失败，先按无扫描器规则运行（热重载会重试）：{e:#}"
+                        );
+                        None
+                    }
+                },
+            }
+        };
+    let (behavior_window, behavior_max) = scanner
+        .as_ref()
+        .and_then(|slot| slot.read().ok().map(|g| (g.behavior_window_sec(), g.behavior_max_entries())))
+        .unwrap_or((60, 4096));
+    let behavior = Arc::new(waf_ai_proto::scanner::BehaviorTracker::new(
+        behavior_window,
+        behavior_max,
+    ));
+    eprintln!(
+        "[collector] 行为窗口：{}s | 每 IP 有界容量 {}",
+        behavior.window_sec(),
+        behavior_max
+    );
+
+    // ---- 授权扫描白名单（热重载；命中只豁免扫描器阻断，保留日志）----
+    let scanner_allowlist: Option<Arc<RwLock<Arc<waf_ai_proto::scanner::ScannerAllowlist>>>> =
+        if !cfg.block_mode.score_enabled() {
+            None
+        } else {
+            let loaded = match cfg.scanner_allowlist.as_ref() {
+                Some(p) if p.exists() => match waf_ai_proto::scanner::ScannerAllowlist::from_path(p) {
+                    Ok(a) => {
+                        eprintln!(
+                            "[collector] 授权扫描白名单：{} 条 | sha1_16={}",
+                            a.n_entries(),
+                            a.sha1_16
+                        );
+                        a
+                    }
+                    Err(e) => {
+                        eprintln!("[collector] ⚠️ 授权扫描白名单加载失败，先按空白名单运行（热重载会重试）：{e:#}");
+                        let spec = waf_ai_proto::scanner::AllowlistSpec {
+                            schema: 1,
+                            entries: Vec::new(),
+                        };
+                        waf_ai_proto::scanner::ScannerAllowlist::compile(&spec, String::new())
+                            .expect("empty allowlist")
+                    }
+                },
+                _ => {
+                    let spec = waf_ai_proto::scanner::AllowlistSpec {
+                        schema: 1,
+                        entries: Vec::new(),
+                    };
+                    waf_ai_proto::scanner::ScannerAllowlist::compile(&spec, String::new())
+                        .expect("empty allowlist")
+                }
+            };
+            Some(Arc::new(RwLock::new(Arc::new(loaded))))
+        };
+
     // ---- IP 黑白名单（人工维护，控制台写文件；热重载）----
     let ip_path = cfg.artifacts.join(iplist::FILE);
     let ip_list = match iplist::IpList::load(&ip_path) {
@@ -208,6 +307,8 @@ fn main() {
         cfg: Arc::clone(&cfg),
         scorer: scorer.clone(),
         rules: rules.clone(),
+        scanner: scanner.clone(),
+        scanner_allowlist: scanner_allowlist.clone(),
         ip_lists: Some(ip_lists.clone()),
         stats: sink.stats(),
         state: Mutex::new(reload::ReloadState::default()),
@@ -268,6 +369,9 @@ fn main() {
             score_errors: Arc::clone(&score_errors),
             actions: Arc::clone(&actions),
             rules: rules.clone(),
+            scanner: scanner.clone(),
+            behavior: Arc::clone(&behavior),
+            scanner_allowlist: scanner_allowlist.clone(),
             ip_lists: Some(ip_lists.clone()),
             perf: perf[i].clone(),
         };

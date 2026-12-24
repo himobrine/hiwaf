@@ -22,7 +22,7 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Tuple
 
-from . import config, db, rules_dsl, toolchain
+from . import config, db, rules_dsl, toolchain, weight_levels
 
 
 def _tmpdir() -> str:
@@ -46,7 +46,8 @@ def _rule_spec(row: Dict[str, Any]) -> Dict[str, Any]:
         "regex": row["regex"],
         "scopes": _scopes_of(row),
         "severity": row["severity"],
-        "weight": float(row["weight"] or 1.0),
+        "weight": weight_levels.normalize_weight(
+            row["weight"], severity=row["severity"], action="alert"),
         "action": "alert",           # 校验只看匹配，不关心动作
         "kind": row.get("kind") or "detector",
         "source": "custom",
@@ -58,7 +59,7 @@ def _spec(rules: List[Dict[str, Any]], spec_id: str) -> Dict[str, Any]:
         "schema": 1,
         "ruleset_id": spec_id,
         "decode": list(rules_dsl.DEFAULT_DECODE),
-        "min_weight_to_block": 1.0,
+        "min_weight_to_block": weight_levels.BLOCK_LINE,
         "rules": rules,
     }
 

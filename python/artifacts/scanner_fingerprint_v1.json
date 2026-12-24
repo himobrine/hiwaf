@@ -1,0 +1,1001 @@
+{
+ "schema": 1,
+ "package_id": "scanner-fingerprint-v1",
+ "name": "hiwaf 主流扫描器特征规则包",
+ "version": "1.0.0",
+ "author": "hiwaf",
+ "updated_at": "2026-12-24T03:18:58Z",
+ "license": "internal",
+ "block_line": 100.0,
+ "weight_levels": [
+  100,
+  60,
+  40,
+  30,
+  20,
+  10
+ ],
+ "observation_groups": [],
+ "behavior": {
+  "window_sec": 60,
+  "max_entries": 4096
+ },
+ "rules": [
+  {
+   "id": "scanner-ua-sqlmap-01",
+   "name": "sqlmap UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "sqlmap/",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=sqlmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-sqlmap-02",
+   "name": "sqlmap UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "sqlmap.org",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=sqlmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-sqlmap-03",
+   "name": "sqlmap UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "sqlmap (",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=sqlmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-sqlmap-04",
+   "name": "sqlmap UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "sqlmap -u",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=sqlmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-sqlmap-05",
+   "name": "sqlmap UA 强指纹 #5",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "sqlmapapi",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=sqlmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nikto-01",
+   "name": "nikto UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nikto",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nikto; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nikto-02",
+   "name": "nikto UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nikto/2",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nikto; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nikto-03",
+   "name": "nikto UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "nikto-",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nikto; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nikto-04",
+   "name": "nikto UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nikto2",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nikto; tier=L1"
+  },
+  {
+   "id": "scanner-ua-acunetix-01",
+   "name": "acunetix UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Acunetix",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=acunetix; tier=L1"
+  },
+  {
+   "id": "scanner-ua-acunetix-02",
+   "name": "acunetix UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Acunetix-Product",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=acunetix; tier=L1"
+  },
+  {
+   "id": "scanner-ua-acunetix-03",
+   "name": "acunetix UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Acunetix Web Vulnerability Scanner",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=acunetix; tier=L1"
+  },
+  {
+   "id": "scanner-ua-acunetix-04",
+   "name": "acunetix UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Acunetix SiteAudit",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=acunetix; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nessus-01",
+   "name": "nessus UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nessus",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nessus; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nessus-02",
+   "name": "nessus UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nessus SOAP",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nessus; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nessus-03",
+   "name": "nessus UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "NessusClient",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nessus; tier=L1"
+  },
+  {
+   "id": "scanner-ua-openvas-01",
+   "name": "openvas UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "OpenVAS",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=openvas; tier=L1"
+  },
+  {
+   "id": "scanner-ua-openvas-02",
+   "name": "openvas UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "openvas-client",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=openvas; tier=L1"
+  },
+  {
+   "id": "scanner-ua-openvas-03",
+   "name": "openvas UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "OpenVAS Manager",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=openvas; tier=L1"
+  },
+  {
+   "id": "scanner-ua-openvas-04",
+   "name": "openvas UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "OpenVAS-Client",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=openvas; tier=L1"
+  },
+  {
+   "id": "scanner-ua-gobuster-01",
+   "name": "gobuster UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "gobuster/",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=gobuster; tier=L1"
+  },
+  {
+   "id": "scanner-ua-gobuster-02",
+   "name": "gobuster UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "gobuster v",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=gobuster; tier=L1"
+  },
+  {
+   "id": "scanner-ua-gobuster-03",
+   "name": "gobuster UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "gobuster -m",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=gobuster; tier=L1"
+  },
+  {
+   "id": "scanner-ua-ffuf-01",
+   "name": "ffuf UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "ffuf/",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=ffuf; tier=L1"
+  },
+  {
+   "id": "scanner-ua-ffuf-02",
+   "name": "ffuf UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Fuzz Faster U Fool",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=ffuf; tier=L1"
+  },
+  {
+   "id": "scanner-ua-ffuf-03",
+   "name": "ffuf UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "ffuf -",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=ffuf; tier=L1"
+  },
+  {
+   "id": "scanner-ua-ffuf-04",
+   "name": "ffuf UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "ffuf v",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=ffuf; tier=L1"
+  },
+  {
+   "id": "scanner-ua-masscan-01",
+   "name": "masscan UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "masscan/",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=masscan; tier=L1"
+  },
+  {
+   "id": "scanner-ua-masscan-02",
+   "name": "masscan UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "masscan -",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=masscan; tier=L1"
+  },
+  {
+   "id": "scanner-ua-masscan-03",
+   "name": "masscan UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "masscan v",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=masscan; tier=L1"
+  },
+  {
+   "id": "scanner-ua-metasploit-01",
+   "name": "metasploit UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Metasploit",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=metasploit; tier=L1"
+  },
+  {
+   "id": "scanner-ua-metasploit-02",
+   "name": "metasploit UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "MetasploitFramework",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=metasploit; tier=L1"
+  },
+  {
+   "id": "scanner-ua-metasploit-03",
+   "name": "metasploit UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "msfconsole",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=metasploit; tier=L1"
+  },
+  {
+   "id": "scanner-ua-metasploit-04",
+   "name": "metasploit UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Metasploit Pro",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=metasploit; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nmap-01",
+   "name": "nmap UA 强指纹 #1",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "nmap/",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nmap-02",
+   "name": "nmap UA 强指纹 #2",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nmap Scripting Engine",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nmap-03",
+   "name": "nmap UA 强指纹 #3",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "nmap -",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nmap; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nmap-04",
+   "name": "nmap UA 强指纹 #4",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "nmap NSE",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nmap; tier=L1"
+  },
+  {
+   "id": "scanner-oob-01",
+   "name": "OOB 回连域名 burpcollaborator.net",
+   "category": "oob",
+   "match_type": "oob_domain",
+   "pattern": "burpcollaborator.net",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "oob",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; pattern=burpcollaborator.net; tier=L1"
+  },
+  {
+   "id": "scanner-oob-02",
+   "name": "OOB 回连域名 interactsh.com",
+   "category": "oob",
+   "match_type": "oob_domain",
+   "pattern": "interactsh.com",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "oob",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; pattern=interactsh.com; tier=L1"
+  },
+  {
+   "id": "scanner-oob-03",
+   "name": "OOB 回连域名 interactsh.net",
+   "category": "oob",
+   "match_type": "oob_domain",
+   "pattern": "interactsh.net",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "oob",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; pattern=interactsh.net; tier=L1"
+  },
+  {
+   "id": "scanner-oob-04",
+   "name": "OOB 回连域名 interactsh.org",
+   "category": "oob",
+   "match_type": "oob_domain",
+   "pattern": "interactsh.org",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "oob",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; pattern=interactsh.org; tier=L1"
+  },
+  {
+   "id": "scanner-oob-05",
+   "name": "OOB 回连域名 oastify.com",
+   "category": "oob",
+   "match_type": "oob_domain",
+   "pattern": "oastify.com",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "oob",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; pattern=oastify.com; tier=L1"
+  },
+  {
+   "id": "scanner-oob-06",
+   "name": "OOB 回连域名 oast.*",
+   "category": "oob",
+   "match_type": "oob_domain",
+   "pattern": "oast.*",
+   "weight": 100.0,
+   "action": "block",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "oob",
+    "strong"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; pattern=oast.*; tier=L1"
+  },
+  {
+   "id": "scanner-ua-nuclei-weak",
+   "name": "nuclei 弱指纹",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "Nuclei",
+   "weight": 40.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "weak"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=nuclei; 可随机 UA 的模板扫描器；仅评分，需行为叠加"
+  },
+  {
+   "id": "scanner-ua-dirsearch-weak",
+   "name": "dirsearch 弱指纹",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "dirsearch",
+   "weight": 30.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "weak"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=dirsearch; 目录枚举；仅评分"
+  },
+  {
+   "id": "scanner-ua-wpscan-weak",
+   "name": "wpscan 弱指纹",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "WPScan",
+   "weight": 30.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "weak"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=wpscan; WordPress 扫描器；仅评分"
+  },
+  {
+   "id": "scanner-ua-httpx-weak",
+   "name": "httpx 弱指纹",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "httpx",
+   "weight": 20.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "weak"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=httpx; HTTP 探测工具；仅评分"
+  },
+  {
+   "id": "scanner-ua-zgrab-weak",
+   "name": "zgrab 弱指纹",
+   "category": "scanner",
+   "match_type": "ua_contains",
+   "pattern": "ZGrab",
+   "weight": 20.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "ua",
+    "weak"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tool=zgrab; 网络指纹扫描；仅评分"
+  },
+  {
+   "id": "behavior-404-high",
+   "name": "404 比例高且请求数达标",
+   "category": "behavior",
+   "match_type": "behavior_window",
+   "pattern": "not_found_ratio_high",
+   "weight": 30.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "behavior"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tier score; 窗口内 404 比例 > 0.8 且请求数 >= 100（窗口 60s）",
+   "threshold": 0.8,
+   "min_requests": 100,
+   "window_sec": 60
+  },
+  {
+   "id": "behavior-entropy-low",
+   "name": "路径熵低（目录枚举特征）",
+   "category": "behavior",
+   "match_type": "behavior_window",
+   "pattern": "path_entropy_low",
+   "weight": 20.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "behavior"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tier score; 窗口内路径分布熵低于阈值",
+   "threshold": 1.5,
+   "min_requests": 30,
+   "window_sec": 60
+  },
+  {
+   "id": "behavior-missing-headers",
+   "name": "缺少 Accept/Accept-Language 常规头",
+   "category": "behavior",
+   "match_type": "behavior_window",
+   "pattern": "missing_browser_headers",
+   "weight": 10.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "behavior"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tier score; 请求头缺失浏览器常规头"
+  },
+  {
+   "id": "behavior-template-paths",
+   "name": "命中枚举模板路径",
+   "category": "behavior",
+   "match_type": "behavior_window",
+   "pattern": "template_path_hit",
+   "weight": 10.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "behavior"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tier score; 命中 /.git/、/wp-json/、/backup、/admin 等路径"
+  },
+  {
+   "id": "behavior-rate-high",
+   "name": "请求速率异常",
+   "category": "behavior",
+   "match_type": "behavior_window",
+   "pattern": "rate_per_min_high",
+   "weight": 20.0,
+   "action": "score",
+   "enabled": true,
+   "tags": [
+    "scanner",
+    "behavior"
+   ],
+   "source": "internal",
+   "version": "1.0",
+   "comment": "source=internal; tier score; 窗口内请求速率超过阈值",
+   "threshold": 300.0,
+   "min_requests": 1,
+   "window_sec": 60
+  }
+ ]
+}

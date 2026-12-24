@@ -157,6 +157,7 @@ def _ingest_locked(with_body: bool = False) -> dict:
         "bodies": 0,
         "rule_hits": 0,
         "rule_testing_events": 0,
+        "scanner_hits": 0,
         "with_body": with_body,
     }
 
@@ -282,6 +283,15 @@ def _ingest_locked(with_body: bool = False) -> dict:
                     stats["rule_hits"] += n_hits
                     if is_testing:
                         stats["rule_testing_events"] += 1
+
+                    from . import scanner_rules
+                    stats["scanner_hits"] += scanner_rules.ingest_scanner_hit(
+                        conn, rid, ts, d.get("scanner"))
+                    if isinstance(d.get("scanner_signals"), dict):
+                        conn.execute(
+                            "UPDATE events SET scanner_signals_json=? WHERE id=?",
+                            (json.dumps(d["scanner_signals"], ensure_ascii=False), rid),
+                        )
 
                     for rank, it in enumerate(pred.get("shap_topk") or []):
                         if not isinstance(it, dict):

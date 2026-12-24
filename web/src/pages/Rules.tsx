@@ -556,7 +556,7 @@ export default function Rules({ user }: { user: User }) {
     setEdit({ mode: 'create' })
     form.resetFields()
     form.setFieldsValue({
-      name: '', regex: '', scopes: ['full'], severity: 'medium', weight: 1,
+      name: '', regex: '', scopes: ['full'], severity: 'medium', weight: 30,
       action: 'alert', kind: 'detector', notes: '',
     })
   }
@@ -565,7 +565,7 @@ export default function Rules({ user }: { user: User }) {
     setEdit({ mode: 'edit', rule: r })
     form.setFieldsValue({
       name: r.name, regex: r.regex, scopes: r.scopes?.length ? r.scopes : ['full'],
-      severity: r.severity || 'medium', weight: r.weight ?? 1, action: r.action || 'alert',
+      severity: r.severity || 'medium', weight: r.weight ?? 30, action: r.action || 'alert',
       kind: r.kind || 'detector', notes: r.notes || '',
     })
   }
@@ -602,7 +602,7 @@ export default function Rules({ user }: { user: User }) {
     setPromoteOpen(true)
     setPreview(null)
     setPromoteRes(null)
-    promoteForm.setFieldsValue({ min_weight_to_block: 1.0, rule_budget_cap: 0.003, note: '' })
+    promoteForm.setFieldsValue({ min_weight_to_block: 100, rule_budget_cap: 0.003, note: '' })
   }
 
   const doPreview = async () => {
@@ -2401,8 +2401,18 @@ export default function Rules({ user }: { user: User }) {
                 options={(data?.severities || ['low', 'medium', 'high', 'critical']).map((s) => ({ value: s, label: s }))}
               />
             </Form.Item>
-            <Form.Item name="weight" label="权重（计入阻断线）">
-              <InputNumber min={0} max={10} step={0.1} style={{ width: 120 }} />
+            <Form.Item name="weight" label="权重等级（统一阻断线 100）">
+              <Select
+                style={{ width: 190 }}
+                options={[
+                  { value: 100, label: 'L1 阻断级 (100)' },
+                  { value: 60, label: 'L2 高危级 (60)' },
+                  { value: 40, label: 'L3 中等级 (40)' },
+                  { value: 30, label: 'L4 中低级 (30)' },
+                  { value: 20, label: 'L5 低级 (20)' },
+                  { value: 10, label: 'L6 提示级 (10)' },
+                ]}
+              />
             </Form.Item>
           </Space>
           <Alert
@@ -3002,8 +3012,8 @@ export default function Rules({ user }: { user: User }) {
           }
         />
         <Form form={promoteForm} layout="inline" size="small" style={{ marginBottom: 12 }}>
-          <Form.Item name="min_weight_to_block" label="阻断线">
-            <InputNumber min={0.1} max={20} step={0.1} style={{ width: 100 }} />
+          <Form.Item name="min_weight_to_block" label="统一阻断线（固定 100）">
+            <InputNumber min={100} max={100} style={{ width: 120 }} disabled />
           </Form.Item>
           <Form.Item name="rule_budget_cap" label="预算上限（比例）">
             <InputNumber min={0.0001} max={0.05} step={0.0005} style={{ width: 130 }} />

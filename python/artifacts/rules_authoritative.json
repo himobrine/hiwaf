@@ -1,12 +1,12 @@
 {
  "schema": 1,
- "ruleset_id": "authoritative-1793268769-fppatch1",
- "generated_at": 1793268769980,
+ "ruleset_id": "authoritative-1793268769-fppatch1-wlevel1",
+ "generated_at": 1798081841686,
  "decode": [
   "urlencoded",
   "unicode"
  ],
- "min_weight_to_block": 1.0,
+ "min_weight_to_block": 100.0,
  "counts": {
   "total": 146,
   "block": 94,
@@ -28,6 +28,14 @@
   "by_kind": {
    "detector": 142,
    "guard": 4
+  },
+  "by_weight": {
+   "100": 119,
+   "60": 23,
+   "40": 0,
+   "30": 4,
+   "20": 0,
+   "10": 0
   }
  },
  "rules": [
@@ -39,7 +47,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -66,7 +74,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -93,7 +101,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -120,7 +128,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -147,7 +155,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -174,7 +182,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -201,7 +209,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -228,7 +236,7 @@
     "full"
    ],
    "severity": "medium",
-   "weight": 1.0,
+   "weight": 30.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -255,7 +263,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -282,7 +290,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -309,7 +317,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -336,7 +344,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -363,7 +371,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -390,7 +398,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -417,7 +425,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -444,7 +452,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -471,7 +479,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -498,7 +506,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -525,7 +533,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -552,7 +560,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "mined",
    "provenance": {
@@ -579,7 +587,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "mined",
    "provenance": {
@@ -606,7 +614,7 @@
     "ua"
    ],
    "severity": "medium",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "manual",
    "provenance": {
@@ -1007,7 +1015,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "manual",
    "provenance": {
@@ -1407,7 +1415,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "manual",
    "provenance": {
@@ -1813,7 +1821,7 @@
     "full"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "manual",
    "provenance": {
@@ -2214,7 +2222,7 @@
     "query"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -2614,7 +2622,7 @@
     "body"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 30.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -3015,7 +3023,7 @@
     "query"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -3415,7 +3423,7 @@
     "query"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -3816,7 +3824,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -4217,7 +4225,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -4618,7 +4626,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -5018,7 +5026,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -5418,7 +5426,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -5818,7 +5826,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -6218,7 +6226,7 @@
     "query"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 30.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -6618,7 +6626,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -7018,7 +7026,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -7417,7 +7425,7 @@
     "body"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -7817,7 +7825,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -8217,7 +8225,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -8617,7 +8625,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -9017,7 +9025,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -9417,7 +9425,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -9817,7 +9825,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -10217,7 +10225,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -10616,7 +10624,7 @@
     "path"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -11015,7 +11023,7 @@
     "path"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -11414,7 +11422,7 @@
     "path"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -11813,7 +11821,7 @@
     "path"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -12213,7 +12221,7 @@
     "body"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 30.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -12614,7 +12622,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -13015,7 +13023,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -13416,7 +13424,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -13816,7 +13824,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -14216,7 +14224,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -14617,7 +14625,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -15017,7 +15025,7 @@
     "query"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -15417,7 +15425,7 @@
     "query"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -15817,7 +15825,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -16217,7 +16225,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -16617,7 +16625,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -17021,7 +17029,7 @@
     "referer"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -17422,7 +17430,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -17822,7 +17830,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -18222,7 +18230,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -18622,7 +18630,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -19022,7 +19030,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -19422,7 +19430,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -19823,7 +19831,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -20224,7 +20232,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -20625,7 +20633,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -21025,7 +21033,7 @@
     "body"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -21425,7 +21433,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -21826,7 +21834,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -22227,7 +22235,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -22628,7 +22636,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "wafjson",
    "provenance": {
@@ -23029,7 +23037,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -23430,7 +23438,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -23830,7 +23838,7 @@
     "body"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -24231,7 +24239,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -24631,7 +24639,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -25032,7 +25040,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -25438,7 +25446,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -25838,7 +25846,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -26238,7 +26246,7 @@
     "body"
    ],
    "severity": "medium",
-   "weight": 3.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -26645,7 +26653,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 4.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -27046,7 +27054,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -27447,7 +27455,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -27847,7 +27855,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -28248,7 +28256,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 5.0,
+   "weight": 100.0,
    "action": "block",
    "source": "wafjson",
    "provenance": {
@@ -28647,7 +28655,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28668,7 +28676,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28689,7 +28697,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28710,7 +28718,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28731,7 +28739,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28752,7 +28760,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28773,7 +28781,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28794,7 +28802,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28815,7 +28823,7 @@
     "referer"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28838,7 +28846,7 @@
     "cookie"
    ],
    "severity": "medium",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28859,7 +28867,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28880,7 +28888,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28901,7 +28909,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28922,7 +28930,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28943,7 +28951,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28964,7 +28972,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -28985,7 +28993,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29006,7 +29014,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29027,7 +29035,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29048,7 +29056,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29069,7 +29077,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29090,7 +29098,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29111,7 +29119,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29132,7 +29140,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29153,7 +29161,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29174,7 +29182,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29195,7 +29203,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29216,7 +29224,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29237,7 +29245,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29258,7 +29266,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29279,7 +29287,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29300,7 +29308,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29322,7 +29330,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29344,7 +29352,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29374,7 +29382,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29398,7 +29406,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29420,7 +29428,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29442,7 +29450,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29463,7 +29471,7 @@
     "path"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29484,7 +29492,7 @@
     "path"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "custom",
    "provenance": {
@@ -29505,7 +29513,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29526,7 +29534,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29547,7 +29555,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29568,7 +29576,7 @@
     "ua"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29589,7 +29597,7 @@
     "upload"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29610,7 +29618,7 @@
     "upload"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29631,7 +29639,7 @@
     "path"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29653,7 +29661,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29675,7 +29683,7 @@
     "body"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29697,7 +29705,7 @@
     "body"
    ],
    "severity": "high",
-   "weight": 1.0,
+   "weight": 60.0,
    "action": "alert",
    "source": "custom",
    "provenance": {
@@ -29718,7 +29726,7 @@
     "cookie"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29739,7 +29747,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29760,7 +29768,7 @@
     "full"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29782,7 +29790,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29804,7 +29812,7 @@
     "headers"
    ],
    "severity": "critical",
-   "weight": 1.0,
+   "weight": 100.0,
    "action": "block",
    "source": "custom",
    "provenance": {
@@ -29817,5 +29825,13 @@
     "note": "v6 补漏：Cookie/Headers 命令拼接（AI 只看 query/body，规则兜底）"
    }
   }
+ ],
+ "weight_levels": [
+  100.0,
+  60.0,
+  40.0,
+  30.0,
+  20.0,
+  10.0
  ]
 }

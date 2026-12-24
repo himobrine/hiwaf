@@ -23,7 +23,7 @@ import shutil
 import tempfile
 from typing import Dict, List, Optional, Tuple
 
-from . import config, datasets_events, db, rules as rules_mod, rules_dsl, toolchain
+from . import config, datasets_events, db, rules as rules_mod, rules_dsl, toolchain, weight_levels
 
 _SELECT = ("id, ts, method, path, query, body_len, body_truncated, "
            "src_file, src_line, ua, referer, supervised_flagged, zero_day_flagged")
@@ -58,7 +58,8 @@ def _rule_spec(row: dict) -> dict:
         "regex": row["regex"],
         "scopes": list(scopes or ["full"]),
         "severity": row.get("severity") or "medium",
-        "weight": float(row.get("weight") or 1.0),
+        "weight": weight_levels.normalize_weight(
+            row.get("weight"), severity=row.get("severity") or "medium", action="alert"),
         "action": "alert",
         "source": row.get("source") or "manual",
     }
@@ -83,7 +84,7 @@ def _replay(spec: dict, rows: List[dict], bodies: Dict[int, str], tmpdir: str) -
         json.dump({
             "schema": 1, "ruleset_id": f"history-{spec['id']}",
             "decode": list(rules_dsl.DEFAULT_DECODE),
-            "min_weight_to_block": 1.0, "rules": [spec],
+            "min_weight_to_block": weight_levels.BLOCK_LINE, "rules": [spec],
         }, f, ensure_ascii=False)
     out = os.path.join(tmpdir, "out.jsonl")
     p = toolchain.run_proto(
